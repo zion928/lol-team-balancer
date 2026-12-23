@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>롤 내전 5대5 팀 밸런서 (꼬마딩구리)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b1020;
+      color: #e2e8f0;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f162b; }
+    ::-webkit-scrollbar-thumb { background: #2d3c6b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f5291; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b1020] text-slate-100">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-[#1d2747] bg-[#0d1428]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/20">
+          <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white sm:text-lg">롤 내전 5대5 팀 밸런서</h1>
+            <span class="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">0~10점 체계</span>
+            <span id="sync-status-badge" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              동기화 연결 중...
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">운영: 꼬마딩구리 · 0.5 단위 정밀 환산 티어표 기반</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex rounded-xl border border-[#232f55] bg-[#121930] p-1">
+        <button data-tab="balancer" class="tab-btn rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition sm:text-sm">5대5 팀 밸런스</button>
+        <button data-tab="editor" class="tab-btn rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">티어표 관리</button>
+        <button data-tab="discord" class="tab-btn rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">디스코드 출력</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6">
+    <!-- TAB 1: BALANCER -->
+    <section id="tab-balancer" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left: Player Selector -->
+      <div class="lg:col-span-4 space-y-4">
+        <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-white">참가자 선택</h2>
+              <p class="text-[11px] text-slate-400">10명을 선택해 팀을 구성하세요.</p>
+            </div>
+            <span id="selected-count-badge" class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">0 / 10명</span>
+          </div>
+
+          <div class="mt-3 flex gap-2">
+            <input id="player-search" type="text" placeholder="이름 검색..." class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+            <button id="btn-random-10" type="button" class="shrink-0 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">랜덤 10</button>
+            <button id="btn-clear-selection" type="button" class="shrink-0 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-300 hover:bg-[#22305a] transition">비우기</button>
+          </div>
+
+          <div id="player-pool-list" class="mt-3 max-h-[380px] space-y-1.5 overflow-y-auto pr-1"></div>
+
+          <!-- Quick Guest Add -->
+          <details class="mt-4 rounded-xl border border-[#232f55] bg-[#0d1428] p-3">
+            <summary class="cursor-pointer text-xs font-bold text-amber-300 select-none">+ 용병 / 게스트 즉시 추가</summary>
+            <div class="mt-3 space-y-2">
+              <input id="guest-name" type="text" placeholder="닉네임/이름" class="w-full rounded-lg border border-[#2a3865] bg-[#121930] px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              <div class="grid grid-cols-5 gap-1.5">
+                <input id="guest-TOP" type="number" step="0.5" min="0" max="10" placeholder="TOP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+                <input id="guest-JGL" type="number" step="0.5" min="0" max="10" placeholder="JGL" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+                <input id="guest-MID" type="number" step="0.5" min="0" max="10" placeholder="MID" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+                <input id="guest-ADC" type="number" step="0.5" min="0" max="10" placeholder="ADC" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+                <input id="guest-SUP" type="number" step="0.5" min="0" max="10" placeholder="SUP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+              </div>
+              <button id="btn-add-guest" type="button" class="w-full rounded-lg bg-amber-400 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">추가 후 바로 선택</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Right: Mode Controls & Matchup Board -->
+      <div class="lg:col-span-8 space-y-4">
+        <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <!-- Mode Switch -->
+            <div class="inline-flex flex-wrap gap-1.5 rounded-xl border border-[#232f55] bg-[#0b1020] p-1">
+              <button data-mode="free" class="mode-btn rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition">포지션 자유 (전체 자동)</button>
+              <button data-mode="hybrid" class="mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">일부 고정 (혼합)</button>
+              <button data-mode="fixed" class="mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">포지션 지정 (전체 고정)</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-balance" type="button" class="rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-40 transition sm:text-sm">
+                최적 밸런스 조합 찾기
+              </button>
+              <button id="btn-copy-matchup" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition sm:text-sm">
+                디스코드 복사
+              </button>
+            </div>
+          </div>
+
+          <!-- Selected Chips + Lane Locks -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-300">선택된 멤버 (<span id="selected-count-inline">0</span>/10)</span>
+              <div class="flex items-center gap-2">
+                <span id="lock-hint-text" class="text-[11px] font-semibold text-amber-300"></span>
+                <button id="btn-reset-locks" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:text-white transition">고정 초기화</button>
+              </div>
+            </div>
+            <div id="lane-conflict-warning" class="mt-2 hidden rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300"></div>
+            <div id="selected-chips" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Candidate Selector -->
+        <div id="candidate-bar" class="hidden flex-wrap items-center gap-2 px-1">
+          <span class="text-xs font-bold text-slate-400">추천 조합:</span>
+          <div id="candidate-buttons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Balance Summary Banner -->
+        <div id="balance-summary-banner" class="hidden flex-col gap-2 rounded-2xl border border-[#232f55] bg-[#11182f] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="diff-badge" class="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300">±0.0 밸런스</span>
+            <span class="text-xs text-slate-300">플레이어 카드를 클릭해 <b>수동 스왑</b> · 점수 배지를 클릭해 <b>점수 직접 수정</b></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btn-rebalance-edited" type="button" class="hidden rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 transition">
+              수정 점수 반영해 다시 짜기
+            </button>
+            <div class="flex items-center gap-2 text-xs font-extrabold">
+              <span class="text-sky-400">블루 <span id="banner-blue-total">0.0</span></span>
+              <span class="text-slate-500">VS</span>
+              <span class="text-rose-400">레드 <span id="banner-red-total">0.0</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Matchup Board -->
+        <div id="matchup-board" class="grid grid-cols-1 gap-4 md:grid-cols-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TIER EDITOR -->
+    <section id="tab-editor" class="hidden space-y-4">
+      <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-white">포지션별 티어표 관리 (0~10점)</h2>
+            <p class="text-xs text-slate-400">점수를 수정하면 자동으로 저장되며, 실시간 동기화 연결 시 모든 사용자 화면에 즉시 반영됩니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-export-json" type="button" class="rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition sm:text-sm">공유 코드 복사</button>
+            <button id="btn-import-json" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition sm:text-sm">공유 코드 불러오기</button>
+            <button id="btn-reset-db" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition sm:text-sm">초기 티어표로 복원</button>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input id="editor-search" type="text" placeholder="멤버 검색..." class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none sm:max-w-xs" />
+          <input id="new-player-name" type="text" placeholder="새 멤버 이름" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:max-w-xs" />
+          <button id="btn-add-player" type="button" class="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition">+ 멤버 추가</button>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#232f55] text-slate-400">
+                <th class="px-3 py-2.5 font-bold">이름</th>
+                <th class="px-2 py-2.5 text-center font-bold">TOP</th>
+                <th class="px-2 py-2.5 text-center font-bold">JGL</th>
+                <th class="px-2 py-2.5 text-center font-bold">MID</th>
+                <th class="px-2 py-2.5 text-center font-bold">ADC</th>
+                <th class="px-2 py-2.5 text-center font-bold">SUP</th>
+                <th class="px-3 py-2.5 text-right font-bold">관리</th>
+              </tr>
+            </thead>
+            <tbody id="editor-tbody" class="divide-y divide-[#1a2342]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DISCORD OUTPUT -->
+    <section id="tab-discord" class="hidden space-y-4">
+      <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-white">디스코드 복붙용 포맷 출력</h2>
+            <p class="text-xs text-slate-400">현재 티어표와 최근 매칭 결과를 디스코드 코드블록으로 복사할 수 있습니다.</p>
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-copy-discord-tier" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">티어표 복사</button>
+            <button id="btn-copy-discord-match" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-4 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">매칭 결과 복사</button>
+          </div>
+        </div>
+        <pre id="discord-tier-preview" class="mt-4 overflow-x-auto rounded-xl border border-[#232f55] bg-[#0b1020] p-4 font-mono text-xs leading-relaxed text-slate-200"></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 translate-y-4 rounded-xl border border-amber-400/40 bg-[#121930]/95 px-4 py-2.5 text-xs font-bold text-white opacity-0 shadow-2xl transition-all duration-200"></div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-extrabold text-white">확인</h3>
+      <p id="confirm-message" class="mt-2 text-xs text-slate-300 leading-relaxed"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
+        <button id="confirm-ok" type="button" class="rounded-xl bg-rose-500 px-4 py-2 text-xs font-extrabold text-white hover:bg-rose-400 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Share Code Modal -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">티어표 공유 코드 불러오기</h3>
+        <button id="import-modal-close" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition">✕</button>
+      </div>
+      <p class="mt-1 text-xs text-slate-400">디스코드 등에서 복사한 티어표 공유 코드(압축 코드 또는 JSON)를 아래에 붙여넣고 적용하세요.</p>
+      <textarea id="import-json-input" rows="7" placeholder='LOL1:eJx... 또는 [{"id":"p1","name":"최지훈","scores":{...}}]' class="mt-3 w-full rounded-xl border border-[#334375] bg-[#0b1020] p-3 font-mono text-xs text-slate-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="import-modal-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
+        <button id="import-modal-apply" type="button" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition">적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Score Edit Modal -->
+  <div id="score-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white">점수 직접 수정</h3>
+      <p id="score-modal-desc" class="mt-1 text-xs text-slate-300"></p>
+      <input id="score-modal-input" type="number" step="0.5" min="0" max="10" class="mt-3 w-full rounded-xl border border-[#334375] bg-[#0b1020] px-3 py-2 text-center text-lg font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none" />
+      <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <input id="score-modal-save-db" type="checkbox" checked class="h-4 w-4 rounded accent-amber-400" />
+        <span>티어표에도 영구 저장하기</span>
+      </label>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="score-modal-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
+        <button id="score-modal-apply" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Balance Missing Score Modal (1안) -->
+  <div id="missing-score-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white">미등록 라인 점수 확인</h3>
+      <p class="mt-1 text-xs text-slate-400">아래 멤버는 티어표에 해당 라인 점수가 비어 있어요. 밸런스를 짜기 전에 점수를 입력해 주세요.</p>
+      <div id="missing-score-list" class="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1"></div>
+      <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <input id="missing-save-db" type="checkbox" checked class="h-4 w-4 rounded accent-amber-400" />
+        <span>입력한 점수를 티어표에도 영구 저장하기</span>
+      </label>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button id="missing-skip-btn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">추정치로 바로 짜기</button>
+        <button id="missing-apply-btn" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">점수 적용 후 밸런스 짜기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+
+  <!-- Firebase Realtime Shared Tier Sync -->
+  <script src="firebase-config.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const syncBadge = document.getElementById('sync-status-badge');
+    const setSyncBadge = (state, text) => {
+      if (!syncBadge) return;
+      if (state === 'connected') {
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300';
+        syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>${text}`;
+      } else if (state === 'error') {
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300';
+        syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>${text}`;
+      } else {
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300';
+        syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>${text}`;
+      }
+    };
+
+    const initRealtimeSync = async () => {
+      if (typeof firebaseConfig === 'undefined' || !firebaseConfig.apiKey) {
+        setSyncBadge('error', '로컬 모드');
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        await signInAnonymously(auth);
+
+        const user = auth.currentUser;
+        if (!user) {
+          setSyncBadge('error', '인증 실패');
+          return;
+        }
+
+        const sharedDocRef = doc(db, 'lol_tier_board', 'shared_players');
+        let isApplyingRemote = false;
+
+        const pushPlayersToCloud = async (data) => {
+          if (!auth.currentUser || !Array.isArray(data)) return;
+          try {
+            await setDoc(sharedDocRef, {
+              players: JSON.stringify(data),
+              updatedAt: Date.now(),
+              updatedBy: auth.currentUser.uid
+            });
+          } catch (err) {
+            console.error('Cloud sync write error:', err);
+            setSyncBadge('error', '저장 실패');
+          }
+        };
+
+        const getPlayersSafe = () => (typeof window.__getLolPlayers === 'function' ? window.__getLolPlayers() : []);
+        const originalSavePlayersLocal = typeof window.__savePlayersLocal === 'function' ? window.__savePlayersLocal : null;
+
+        window.__pushPlayersToCloud = () => {
+          if (!isApplyingRemote) {
+            pushPlayersToCloud(getPlayersSafe());
+          }
+        };
+
+        onSnapshot(
+          sharedDocRef,
+          (snap) => {
+            const currentPlayers = getPlayersSafe();
+            if (!snap.exists()) {
+              if (currentPlayers.length > 0) {
+                pushPlayersToCloud(currentPlayers);
+              }
+              setSyncBadge('connected', '실시간 동기화 중');
+              return;
+            }
+            const data = snap.data();
+            if (data && data.players) {
+              try {
+                const remotePlayers = JSON.parse(data.players);
+                if (Array.isArray(remotePlayers) && remotePlayers.length > 0) {
+                  const localJson = JSON.stringify(currentPlayers);
+                  if (localJson !== data.players) {
+                    isApplyingRemote = true;
+                    if (typeof window.__setLolPlayers === 'function') {
+                      window.__setLolPlayers(remotePlayers);
+                    }
+                    if (originalSavePlayersLocal) originalSavePlayersLocal();
+                    if (typeof window.__onCloudSyncApplied === 'function') {
+                      window.__onCloudSyncApplied();
+                    }
+                    if (typeof showToast === 'function' && data.updatedBy !== auth.currentUser.uid) {
+                      showToast('다른 사용자가 티어표를 수정해 자동 동기화되었습니다.');
+                    }
+                    isApplyingRemote = false;
+                  }
+                }
+              } catch (parseErr) {
+                console.error('Failed to parse remote players:', parseErr);
+              }
+            }
+            setSyncBadge('connected', '실시간 동기화 중');
+          },
+          (error) => {
+            console.error('Firestore onSnapshot error:', error);
+            setSyncBadge('error', '동기화 오류');
+          }
+        );
+      } catch (err) {
+        console.error('Realtime sync init error:', err);
+        setSyncBadge('error', '오프라인 모드');
+      }
+    };
+
+    initRealtimeSync();
+  </script>
+</body>
+</html>

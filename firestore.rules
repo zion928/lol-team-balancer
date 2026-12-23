@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /lol_tier_board/shared_players {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['players', 'updatedAt', 'updatedBy'])
+        && request.resource.data.players is string
+        && request.resource.data.players.size() < 100000
+        && request.resource.data.updatedAt is number
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+  }
+}
