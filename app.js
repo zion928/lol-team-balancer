@@ -556,6 +556,8 @@
         </div>
       `).join('');
 
+      // 뽑혀서 가는 라인의 추정 점수가 티어표(와 기본 부라인)를 바꾸지 않도록 저장을 기본으로 끈다.
+      document.getElementById('missing-save-db').checked = !missingList.some(m => drawnIds.has(m.player.id));
       const modal = document.getElementById('missing-score-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
