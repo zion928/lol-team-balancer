@@ -1,11 +1,9 @@
-// Firebase 콘솔 > 프로젝트 설정 > 내 앱 > SDK 설정 및 구성 > "구성"에 나오는
-// const firebaseConfig = { ... }; 전체를 복사해 아래 블록과 바꿔주세요.
-// 비어 있으면 동기화 없이 "로컬 모드"로 동작합니다.
+// Firebase 웹 앱 설정 (공개용 식별 값). 접근 제한은 firestore.rules가 담당한다.
 const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyBRKELx2qE9ZgBRTrulwIzX2G0sbTLBvxc",
+  authDomain: "lol-team-balancer-3ed8a.firebaseapp.com",
+  projectId: "lol-team-balancer-3ed8a",
+  storageBucket: "lol-team-balancer-3ed8a.firebasestorage.app",
+  messagingSenderId: "1020523180821",
+  appId: "1:1020523180821:web:3ee55ab48fb7360724af1c"
 };
