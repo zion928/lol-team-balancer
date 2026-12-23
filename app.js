@@ -106,6 +106,10 @@
     let lanePrefs = loadDaily(PREF_KEY); // 직접 바꾼 사람만 { [playerId]: { TOP: 'main', ... } }
     let supportLog = cleanSupportLog(loadDaily(SUPPORT_KEY)); // { [playerId]: { name, type: 'drawn'|'volunteer' } }
     let drawnIds = new Set(); // 이번 판 슬롯 당첨자
+    const SESSION_KEY = 'lol_session_v1';
+    const ALIAS_KEY = 'lol_name_alias_v1';
+    let guests = []; // 오늘만 참가하는 용병 (공용 티어표에는 저장하지 않음)
+    let sessionReady = false;
     let batchConfirmed = false;
     let confirmedMatchup = null; // 확정한 조합 (코인토스 대상)
 
@@ -175,16 +179,27 @@
       }
     }
 
-    function showToast(msg) {
+    // action: { label, onClick } 을 주면 버튼이 있는 알림을 더 오래 띄운다.
+    function showToast(msg, action) {
       const el = document.getElementById('toast');
       el.textContent = msg;
+      el.classList.toggle('pointer-events-none', !action);
+      if (action) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'toast-action';
+        btn.className = 'ml-3 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 hover:bg-amber-300';
+        btn.textContent = action.label;
+        btn.addEventListener('click', () => { action.onClick(); });
+        el.appendChild(btn);
+      }
       el.classList.remove('opacity-0', 'translate-y-4');
       el.classList.add('opacity-100', 'translate-y-0');
       clearTimeout(showToast._timer);
       showToast._timer = setTimeout(() => {
-        el.classList.add('opacity-0', 'translate-y-4');
+        el.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
         el.classList.remove('opacity-100', 'translate-y-0');
-      }, 2400);
+      }, action ? 7000 : 2400);
     }
 
     function copyText(text, okMsg = '클립보드에 복사되었습니다.') {
@@ -280,8 +295,63 @@
       closeConfirm();
     });
 
+    const allPlayers = () => [...guests, ...players];
     function getPlayerById(id) {
-      return players.find(p => p.id === id);
+      return allPlayers().find(p => p.id === id);
+    }
+    let guestSeq = 0;
+    function addGuest(name, scores = {}) {
+      const g = cleanPlayers([{ id: `g_${Date.now()}_${++guestSeq}`, name, scores }])[0];
+      guests.push(g);
+      return g;
+    }
+
+    // 진행 중인 판을 저장해 새로고침해도 이어서 할 수 있게 한다.
+    function saveSession() {
+      if (!sessionReady) return;
+      saveDaily(SESSION_KEY, {
+        guests, mode, lockedLanes, sessionScoreOverrides, currentMatchups, activeMatchupIdx, hasEditedSinceBalance, batchConfirmed,
+        selected: [...selectedIds], drawn: [...drawnIds], confirmedIdx: currentMatchups.indexOf(confirmedMatchup)
+      });
+    }
+    function restoreSession() {
+      const s = loadDaily(SESSION_KEY);
+      try {
+        if (Array.isArray(s.selected)) {
+          guests = cleanPlayers(s.guests || []);
+          selectedIds = new Set(s.selected);
+          lockedLanes = s.lockedLanes || {};
+          sessionScoreOverrides = s.sessionScoreOverrides || {};
+          drawnIds = new Set(s.drawn || []);
+          currentMatchups = s.currentMatchups || [];
+          activeMatchupIdx = currentMatchups[s.activeMatchupIdx] ? s.activeMatchupIdx : 0;
+          hasEditedSinceBalance = !!s.hasEditedSinceBalance;
+          batchConfirmed = !!s.batchConfirmed;
+          confirmedMatchup = currentMatchups[s.confirmedIdx] || null;
+          const m = confirmedMatchup;
+          if (m && m.toss) {
+            if (m.toss.phase === 'spin') m.toss.phase = 'pick'; // 이미 정해진 결과는 유지
+            if (m.toss.phase === 'pick') m.toss.teams = [m.blue, m.red];
+          }
+        }
+      } catch (e) { console.error('Session restore error:', e); }
+      sessionReady = true;
+      setMode(['free', 'hybrid', 'fixed'].includes(s.mode) ? s.mode : 'free');
+    }
+
+    // 선택을 한꺼번에 바꾸는 동작은 되돌릴 수 있게 한다.
+    function replaceSelection(ids, msg) {
+      const before = { selectedIds, lockedLanes, drawnIds };
+      const next = new Set(ids);
+      selectedIds = next;
+      lockedLanes = Object.fromEntries(Object.entries(before.lockedLanes).filter(([id]) => next.has(id)));
+      drawnIds = new Set([...before.drawnIds].filter(id => next.has(id)));
+      updateSelectionUI();
+      showToast(msg, before.selectedIds.size ? { label: '되돌리기', onClick: () => {
+        ({ selectedIds, lockedLanes, drawnIds } = before);
+        updateSelectionUI();
+        showToast('이전 선택으로 되돌렸습니다.');
+      } } : undefined);
     }
 
     function estimateScore(player, lane) {
@@ -338,7 +408,7 @@
     function renderPool() {
       const q = document.getElementById('player-search').value.trim().toLowerCase();
       const list = document.getElementById('player-pool-list');
-      const filtered = players.filter(p => p.name.toLowerCase().includes(q));
+      const filtered = allPlayers().filter(p => p.name.toLowerCase().includes(q));
       list.innerHTML = filtered.map(p => {
         const isSel = selectedIds.has(p.id);
         const badges = LANES.filter(l => p.scores[l] !== null && p.scores[l] !== undefined)
@@ -350,6 +420,7 @@
               <div class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full ${isSel ? 'bg-blue-400' : 'bg-slate-600'}"></span>
                 <span class="truncate text-xs font-bold text-white">${p.name}</span>
+                ${guests.includes(p) ? `<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">용병 · 오늘만</span><button data-guest-del="${p.id}" type="button" class="px-1 text-xs text-slate-500 hover:text-rose-400" aria-label="${p.name} 용병 삭제">✕</button>` : ''}
               </div>
               <div class="mt-1 flex flex-wrap gap-1">${badges || '<span class="text-[10px] text-slate-500">미등록</span>'}</div>
             </div>
@@ -372,7 +443,18 @@
               return;
             }
             selectedIds.add(id);
+            const search = document.getElementById('player-search');
+            if (search.value) { search.value = ''; search.focus(); }
           }
+          updateSelectionUI();
+        });
+      });
+      list.querySelectorAll('[data-guest-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.guestDel;
+          guests = guests.filter(g => g.id !== id);
+          selectedIds.delete(id);
+          delete lockedLanes[id];
           updateSelectionUI();
         });
       });
@@ -482,13 +564,130 @@
 
       const fixedInvalid = mode === 'fixed' && (lockedCount !== 10 || LANES.some(l => laneCounts[l] !== 2));
       balanceBtn.disabled = count !== 10 || overflowLanes.length > 0 || fixedInvalid;
+      saveSession();
     }
 
-    document.getElementById('player-search').addEventListener('input', renderPool);
+    // ===== 디스코드 명단 붙여넣기 =====
+    const normName = (s) => String(s).toLowerCase().replace(/[\(\[（【].*?[\)\]）】]/g, '').replace(/\s+/g, '');
+    let nameAliases = {};
+    try { nameAliases = JSON.parse(localStorage.getItem(ALIAS_KEY)) || {}; } catch (e) {}
+
+    // "1. @원욱 @지훈 초이", 줄바꿈·쉼표 목록, 등록된 이름을 띄어 쓴 목록을 이름 배열로 바꾼다.
+    function parseRoster(text) {
+      const src = String(text).replace(/[\u200b-\u200f\u2060-\u206f\ufeff]/g, '').replace(/<@!?\d+>/g, ' ');
+      let parts;
+      if (src.includes('@')) parts = src.split('@').slice(1).map(s => s.split(/\r?\n/)[0]);
+      else if (/[\n,，、]/.test(src)) parts = src.split(/[\n,，、]+/).map(s => s.replace(/^\s*\d+\s*[.)]\s*/, ''));
+      else {
+        const known = new Set(allPlayers().map(p => normName(p.name)));
+        const words = src.replace(/^\s*\d+\s*[.)]\s*/, '').trim().split(/\s+/);
+        parts = words.filter(w => known.has(normName(w))).length >= 2 ? words : [];
+      }
+      const seen = new Set();
+      return parts.map(s => cleanName(s.replace(/[\s,，、/|·]+$/, ''))).filter(s => {
+        const k = normName(s);
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    function matchName(nick) {
+      const key = normName(nick);
+      const list = allPlayers();
+      const remembered = Object.hasOwn(nameAliases, key) && getPlayerById(nameAliases[key]);
+      if (remembered) return { kind: 'memory', id: remembered.id, candidates: [remembered] };
+      const pick = (kind, found) => found.length === 1 ? { kind, id: found[0].id, candidates: found } : { kind: 'ask', id: '', candidates: found };
+      const exact = list.filter(p => normName(p.name) === key);
+      if (exact.length) return pick('exact', exact);
+      const partial = list.filter(p => { const n = normName(p.name); return n.length >= 2 && key.length >= 2 && (n.includes(key) || key.includes(n)); });
+      if (partial.length) return pick('similar', partial);
+      // 성을 뺀 이름으로 비교 (예: "지훈 초이" → 최지훈, 김지훈)
+      const given = list.filter(p => { const n = normName(p.name); return n.length === 3 && key.includes(n.slice(1)); });
+      if (given.length) return pick('similar', given);
+      return { kind: 'new', id: 'guest', candidates: [] };
+    }
+
+    const ROSTER_LABEL = {
+      exact: ['같은 이름', 'text-emerald-300'], memory: ['기억한 이름', 'text-emerald-300'], similar: ['비슷한 이름', 'text-sky-300'],
+      ask: ['골라 주세요', 'text-amber-300'], new: ['티어표에 없음', 'text-rose-300']
+    };
+    let roster = [];
+    function openRoster(text) {
+      const names = parseRoster(text);
+      if (names.length < 2) return false;
+      roster = names.map(nick => { const m = matchName(nick); return { nick, ...m, auto: m.id }; });
+      renderRoster();
+      toggleModal('roster-modal', true);
+      return true;
+    }
+    function rosterSummary() {
+      const ids = roster.map(r => r.id).filter(id => id && id !== 'guest' && id !== 'skip');
+      const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+      const open = roster.filter(r => !r.id).length;
+      const total = new Set(ids).size + roster.filter(r => r.id === 'guest').length;
+      const msg = open ? `${open}명을 골라 주세요.`
+        : dup.length ? `${getPlayerById(dup[0]).name}님이 두 번 들어갔어요.`
+        : total > 10 ? `${total}명이에요. 10명까지만 선택할 수 있으니 ${total - 10}명을 제외해 주세요.`
+        : total < 10 ? `${total}명이에요. ${10 - total}명이 더 필요해요.` : '10명이 모두 모였어요.';
+      return { ok: !open && !dup.length && total > 0 && total <= 10, msg };
+    }
+    function renderRoster() {
+      const everyone = allPlayers();
+      document.getElementById('roster-list').innerHTML = roster.map((r, i) => {
+        const [label, color] = r.id === r.auto || !r.id ? ROSTER_LABEL[r.kind] : ['직접 고름', 'text-emerald-300'];
+        const opt = (id, text) => `<option value="${id}" ${r.id === id ? 'selected' : ''}>${text}</option>`;
+        const rest = everyone.filter(p => !r.candidates.includes(p));
+        return `
+          <div class="flex items-center gap-2 rounded-xl border ${r.id ? 'border-[#232f55]' : 'border-amber-400/70'} bg-[#0b1020] px-3 py-2">
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-xs font-bold text-white">${r.nick}</div>
+              <div class="text-[10px] font-bold ${color}">${label}</div>
+            </div>
+            <select data-roster-idx="${i}" aria-label="${r.nick} 연결" class="w-40 rounded-lg border border-[#334375] bg-[#121930] px-2 py-1.5 text-xs font-bold text-amber-300 focus:outline-none">
+              ${r.id ? '' : '<option value="" selected>선택하세요</option>'}
+              ${r.candidates.map(p => opt(p.id, p.name)).join('')}
+              ${opt('guest', '용병으로 추가 (오늘만)')}
+              ${opt('skip', '제외')}
+              <optgroup label="다른 멤버">${rest.map(p => opt(p.id, p.name)).join('')}</optgroup>
+            </select>
+          </div>`;
+      }).join('');
+      document.querySelectorAll('[data-roster-idx]').forEach(sel => sel.addEventListener('change', () => {
+        roster[Number(sel.dataset.rosterIdx)].id = sel.value;
+        renderRoster();
+      }));
+      const { ok, msg } = rosterSummary();
+      document.getElementById('roster-status').textContent = msg;
+      document.getElementById('roster-apply').disabled = !ok;
+    }
+    document.getElementById('roster-cancel').addEventListener('click', () => toggleModal('roster-modal', false));
+    document.getElementById('roster-apply').addEventListener('click', () => {
+      if (!rosterSummary().ok) return;
+      const ids = [];
+      let added = 0;
+      roster.forEach(r => {
+        if (r.id === 'skip') return;
+        if (r.id === 'guest') { ids.push(addGuest(r.nick).id); added++; return; }
+        ids.push(r.id);
+        if (r.id !== r.auto && !guests.some(g => g.id === r.id)) nameAliases[normName(r.nick)] = r.id;
+      });
+      try { localStorage.setItem(ALIAS_KEY, JSON.stringify(nameAliases)); } catch (e) {}
+      document.getElementById('player-search').value = '';
+      toggleModal('roster-modal', false);
+      replaceSelection(ids, `명단에서 ${ids.length}명을 선택했습니다.${added ? ` (용병 ${added}명)` : ''}`);
+    });
+    const searchBox = document.getElementById('player-search');
+    searchBox.addEventListener('paste', (e) => {
+      const text = e.clipboardData && e.clipboardData.getData('text');
+      if (text && openRoster(text)) e.preventDefault();
+    });
+    searchBox.addEventListener('input', () => {
+      if ((searchBox.value.match(/@/g) || []).length >= 2 && openRoster(searchBox.value)) searchBox.value = '';
+      renderPool();
+    });
     document.getElementById('btn-clear-selection').addEventListener('click', () => {
-      selectedIds.clear();
-      lockedLanes = {};
-      updateSelectionUI();
+      if (selectedIds.size) replaceSelection([], '선택을 비웠습니다.');
     });
     document.getElementById('btn-reset-locks').addEventListener('click', () => {
       lockedLanes = {};
@@ -500,10 +699,7 @@
         return;
       }
       const shuffled = [...players].sort(() => Math.random() - 0.5).slice(0, 10);
-      selectedIds = new Set(shuffled.map(p => p.id));
-      lockedLanes = {};
-      updateSelectionUI();
-      showToast('무작위 10명이 선택되었습니다.');
+      replaceSelection(shuffled.map(p => p.id), '무작위 10명이 선택되었습니다.');
     });
 
     // Add Guest
@@ -515,14 +711,19 @@
         const v = document.getElementById(`guest-${l}`).value;
         scores[l] = v === '' ? null : Number(v);
       });
-      const newP = { id: 'g_' + Date.now(), name, scores };
-      players.push(newP);
+      const permanent = document.getElementById('guest-permanent').checked;
+      const newP = addGuest(name, scores);
+      if (permanent) {
+        guests = guests.filter(g => g !== newP);
+        players.push(newP);
+        savePlayers();
+      }
       if (selectedIds.size < 10) selectedIds.add(newP.id);
-      savePlayers();
+      document.getElementById('guest-permanent').checked = false;
       document.getElementById('guest-name').value = '';
       LANES.forEach(l => document.getElementById(`guest-${l}`).value = '');
       updateSelectionUI();
-      showToast(`${name}님이 추가되었습니다.`);
+      showToast(permanent ? `${name}님이 티어표에 추가되었습니다.` : `${name}님이 오늘만 용병으로 추가되었습니다.`);
     });
 
     // Pre-Balance Missing Score Check (1안)
@@ -697,6 +898,9 @@
       confirmedMatchup = null;
       renderMatchupBoard();
       showToast('최적 밸런스 조합을 찾았습니다!');
+      const bar = document.getElementById('candidate-bar');
+      const top = bar.getBoundingClientRect().top;
+      if (top > window.innerHeight * 0.6 || top < 0) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function startBalancing() {
@@ -778,7 +982,7 @@
       rollDay();
       // 이미 SUP으로 고정된 사람은 자원자. 지난 슬롯 당첨자는 다시 후보로 돌린다.
       const vol = mode === 'free' ? [] : selectedPlayers().filter(p => lockedLanes[p.id] === 'SUP' && !drawnIds.has(p.id)).slice(0, 2);
-      draw = { volunteers: new Set(vol.map(p => p.id)), ignoreExempt: false, winners: [], phase: 'ready' };
+      draw = { volunteers: new Set(vol.map(p => p.id)), ignoreExempt: false, winners: [], phase: 'ready', asking: false };
       renderDraw();
       toggleModal('draw-modal', true);
     });
@@ -788,11 +992,13 @@
       const pool = drawPool();
       const short = pool.length < need;
       const ready = draw.phase === 'ready';
+      const mains = pool.filter(p => getPrefs(p).SUP === 'main');
+      if (need === 0 || !mains.length) draw.asking = false;
       document.getElementById('draw-people').innerHTML = selectedPlayers().map(p => {
         const vol = draw.volunteers.has(p.id);
         const ex = !vol && !draw.ignoreExempt && isDrawExempt(p);
         const cls = vol ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : ex ? 'border-[#232f55] bg-transparent text-slate-500 line-through' : 'border-[#334375] bg-[#0b1020] text-slate-200';
-        return `<button data-vol-id="${p.id}" type="button" ${ready ? '' : 'disabled'} aria-pressed="${vol}" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition ${cls}">${p.name}${vol ? ' · 자원' : ex ? ' · 면제' : ''}</button>`;
+        return `<button data-vol-id="${p.id}" type="button" ${ready ? '' : 'disabled'} aria-pressed="${vol}" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition ${cls}">${p.name}${vol ? ' · 자원' : ex ? ' · 면제' : getPrefs(p).SUP === 'main' ? ' · 서폿 주라인' : ''}</button>`;
       }).join('');
       document.querySelectorAll('[data-vol-id]').forEach(btn => btn.addEventListener('click', () => {
         const id = btn.dataset.volId;
@@ -810,11 +1016,12 @@
       document.getElementById('draw-status').textContent =
         draw.phase === 'done' ? `당첨: ${draw.winners.map(p => p.name).join(', ')}`
         : draw.phase === 'spin' ? '두구두구...'
+        : draw.asking ? `${mains.map(p => p.name).join(', ')}님은 주라인이 서폿이에요. 자원하면 이름을 눌러 주세요.`
         : need === 0 ? '자원자 2명으로 서폿이 다 찼어요.'
         : short ? `후보가 ${pool.length}명이라 ${need}명을 뽑을 수 없어요. 오늘 면제를 이번만 풀고 뽑을까요?`
         : `후보 ${pool.length}명 중 ${need}명을 뽑아요. 확률은 모두 같아요.`;
       const main = document.getElementById('draw-main');
-      main.textContent = draw.phase === 'done' || need === 0 ? 'SUP 고정하고 조합 찾기' : short ? '면제 풀고 전원에서' : '슬롯 돌리기';
+      main.textContent = draw.phase === 'done' || need === 0 ? 'SUP 고정하고 조합 찾기' : short ? '면제 풀고 전원에서' : draw.asking ? '자원 없이 돌리기' : '슬롯 돌리기';
       main.disabled = draw.phase === 'spin';
       document.getElementById('draw-cancel').disabled = draw.phase === 'spin';
     }
@@ -848,6 +1055,8 @@
       const need = 2 - draw.volunteers.size;
       if (draw.phase === 'ready' && need > 0) {
         if (drawPool().length < need) { draw.ignoreExempt = true; renderDraw(); return; }
+        if (!draw.asking && drawPool().some(p => getPrefs(p).SUP === 'main')) { draw.asking = true; renderDraw(); return; }
+        draw.asking = false;
         spinReels();
         return;
       }
@@ -899,11 +1108,17 @@
         coin.style.transition = 'none';
         coin.style.transform = 'rotateY(0deg)';
       }
+      if (m.toss.phase === 'pick') { // 새로고침 뒤에도 이긴 팀 면을 보여준다
+        const coin = document.getElementById('toss-coin');
+        coin.style.transition = 'none';
+        coin.style.transform = `rotateY(${m.toss.winner * 180}deg)`;
+      }
       if (m.toss.phase === 'ready') m.toss.teams = [m.blue, m.red]; // 던지기 전 수동 스왑을 반영
       renderToss();
       toggleModal('toss-modal', true);
     }
     function renderToss() {
+      saveSession();
       const t = confirmedMatchup.toss;
       const decided = t.phase === 'pick';
       document.getElementById('toss-teams').innerHTML = t.teams.map((rows, i) => `
@@ -960,6 +1175,7 @@
     });
 
     function renderMatchupBoard() {
+      saveSession();
       const board = document.getElementById('matchup-board');
       const candBar = document.getElementById('candidate-bar');
       const candBtns = document.getElementById('candidate-buttons');
@@ -994,6 +1210,7 @@
       });
 
       const m = currentMatchups[activeMatchupIdx];
+      queueMicrotask(saveSession);
       m.blueTotal = Math.round(m.blue.reduce((s, x) => s + x.score, 0) * 10) / 10;
       m.redTotal = Math.round(m.red.reduce((s, x) => s + x.score, 0) * 10) / 10;
       m.diff = Math.round(Math.abs(m.blueTotal - m.redTotal) * 10) / 10;
@@ -1091,6 +1308,7 @@
           // Swap player identity & recalc score for new lane
           const pA = getPlayerById(a.id);
           const pB = getPlayerById(b.id);
+          if (!pA || !pB) { swapPick = null; renderMatchupBoard(); showToast('티어표에서 삭제된 멤버는 바꿀 수 없습니다.'); return; }
           const sA = getEffectiveScore(pA, lane);
           const sB = getEffectiveScore(pB, swapPick.lane);
 
@@ -1109,6 +1327,7 @@
       editingRow = row;
       document.getElementById('score-modal-desc').textContent = `${row.name} (${row.lane})의 점수를 입력하세요 (0~10, 0.5 단위 권장)`;
       document.getElementById('score-modal-input').value = row.score.toFixed(1);
+      document.getElementById('score-modal-save-db').checked = false;
       const modal = document.getElementById('score-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1313,7 +1532,7 @@
     });
 
     // Initial Render
-    updateSelectionUI();
+    restoreSession();
     renderMatchupBoard();
 
     // Expose safe bridge for Firebase module script
@@ -1334,6 +1553,7 @@
     };
     window.__onCloudSyncApplied = () => {
       if (typeof renderEditor === 'function') renderEditor();
+      selectedIds = new Set([...selectedIds].filter(id => getPlayerById(id)));
       if (typeof updateSelectionUI === 'function') updateSelectionUI();
       if (typeof renderMatchupBoard === 'function') renderMatchupBoard();
     };
