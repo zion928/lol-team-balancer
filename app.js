@@ -569,6 +569,8 @@
 
     // ===== 디스코드 명단 붙여넣기 =====
     const normName = (s) => String(s).toLowerCase().replace(/[\(\[（【].*?[\)\]）】]/g, '').replace(/\s+/g, '');
+    // 괄호까지 포함한 전체 이름. "이재원"과 "이재원(보율팟)"은 다른 사람이다.
+    const fullName = (s) => String(s).toLowerCase().replace(/\s+/g, '');
     let nameAliases = {};
     try { nameAliases = JSON.parse(localStorage.getItem(ALIAS_KEY)) || {}; } catch (e) {}
 
@@ -585,7 +587,7 @@
       }
       const seen = new Set();
       return parts.map(s => cleanName(s.replace(/[\s,，、/|·]+$/, ''))).filter(s => {
-        const k = normName(s);
+        const k = fullName(s);
         if (!k || seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -595,9 +597,12 @@
     function matchName(nick) {
       const key = normName(nick);
       const list = allPlayers();
-      const remembered = Object.hasOwn(nameAliases, key) && getPlayerById(nameAliases[key]);
+      const full = fullName(nick);
+      const remembered = Object.hasOwn(nameAliases, full) && getPlayerById(nameAliases[full]);
       if (remembered) return { kind: 'memory', id: remembered.id, candidates: [remembered] };
       const pick = (kind, found) => found.length === 1 ? { kind, id: found[0].id, candidates: found } : { kind: 'ask', id: '', candidates: found };
+      const same = list.filter(p => fullName(p.name) === full);
+      if (same.length) return pick('exact', same);
       const exact = list.filter(p => normName(p.name) === key);
       if (exact.length) return pick('exact', exact);
       const partial = list.filter(p => { const n = normName(p.name); return n.length >= 2 && key.length >= 2 && (n.includes(key) || key.includes(n)); });
@@ -670,7 +675,7 @@
         if (r.id === 'skip') return;
         if (r.id === 'guest') { ids.push(addGuest(r.nick).id); added++; return; }
         ids.push(r.id);
-        if (r.id !== r.auto && !guests.some(g => g.id === r.id)) nameAliases[normName(r.nick)] = r.id;
+        if (r.id !== r.auto && !guests.some(g => g.id === r.id)) nameAliases[fullName(r.nick)] = r.id;
       });
       try { localStorage.setItem(ALIAS_KEY, JSON.stringify(nameAliases)); } catch (e) {}
       document.getElementById('player-search').value = '';
