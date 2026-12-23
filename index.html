@@ -106,6 +106,9 @@
               <button id="btn-balance" type="button" class="rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-40 transition sm:text-sm">
                 최적 밸런스 조합 찾기
               </button>
+              <button id="btn-draw-support" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition sm:text-sm">
+                서폿 뽑기
+              </button>
               <button id="btn-copy-matchup" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition sm:text-sm">
                 디스코드 복사
               </button>
@@ -122,6 +125,7 @@
               </div>
             </div>
             <div id="lane-conflict-warning" class="mt-2 hidden rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300"></div>
+ <p id="pref-legend" class="mt-2 hidden text-[11px] text-slate-400">라인을 눌러 선호를 바꿀 수 있어요: <span class="font-bold text-amber-300">주라인</span> · <span class="font-bold text-sky-300">부라인</span> · 가능 · <span class="font-bold text-rose-300 line-through">비선호</span></p>
             <div id="selected-chips" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
         </div>
@@ -137,8 +141,10 @@
           <div class="flex flex-wrap items-center gap-2.5">
             <span id="diff-badge" class="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300">±0.0 밸런스</span>
             <span class="text-xs text-slate-300">플레이어 카드를 클릭해 <b>수동 스왑</b> · 점수 배지를 클릭해 <b>점수 직접 수정</b></span>
+            <span id="avoid-note" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-300"></span>
           </div>
           <div class="flex flex-wrap items-center gap-3">
+            <button id="btn-confirm-matchup" type="button" title="오늘 서폿 기록에 저장" class="rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-50 transition">이 조합으로 확정</button>
             <button id="btn-rebalance-edited" type="button" class="hidden rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 transition">
               수정 점수 반영해 다시 짜기
             </button>
@@ -278,14 +284,45 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <!-- Lane Preference Modal -->
+  <div id="pref-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 id="pref-title" class="text-base font-extrabold text-white"></h3>
+      <p class="mt-1 text-xs text-slate-400">비선호 라인은 다른 방법이 없을 때만 배정돼요. 오전 7시에 기본값으로 돌아갑니다.</p>
+      <div id="pref-rows" class="mt-4 space-y-2"></div>
+      <div class="mt-5 flex items-center justify-between gap-2">
+        <button id="pref-reset" type="button" class="text-xs font-bold text-slate-400 hover:text-white transition">기본값으로</button>
+        <div class="flex gap-2">
+          <button id="pref-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
+          <button id="pref-apply" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Support Draw Modal -->
+  <div id="draw-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white">서폿 뽑기</h3>
+      <p class="mt-1 text-xs text-slate-400">자원한 사람이 있으면 이름을 눌러 주세요. 남은 자리만 뽑아요.</p>
+      <div id="draw-people" class="mt-3 flex flex-wrap gap-1.5"></div>
+      <div id="draw-reels" class="mt-4 flex gap-3"></div>
+      <p id="draw-status" aria-live="polite" class="mt-3 text-center text-sm font-bold text-amber-300"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="draw-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40 transition">취소</button>
+        <button id="draw-main" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-40 transition"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261223b"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
-  <script src="firebase-config.js"></script>
+  <script src="firebase-config.js?v=20261223b"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const syncBadge = document.getElementById('sync-status-badge');
     const setSyncBadge = (state, text) => {
@@ -390,6 +427,30 @@
             setSyncBadge('error', '동기화 오류');
           }
         );
+
+        // 오늘 서폿 기록 (날짜별 문서)
+        const supportRef = (day) => doc(db, 'lol_support_log', day);
+        window.__pushSupportToCloud = async (day, changes) => {
+          const patch = {};
+          Object.entries(changes).forEach(([id, v]) => { patch[id] = v || deleteField(); });
+          try {
+            await setDoc(supportRef(day), { players: patch, updatedAt: Date.now(), updatedBy: auth.currentUser.uid }, { merge: true });
+          } catch (err) {
+            console.error('Support log write error:', err);
+            setSyncBadge('error', '저장 실패');
+          }
+        };
+        let stopSupport = null;
+        window.__subscribeSupport = (day) => {
+          if (stopSupport) stopSupport();
+          stopSupport = onSnapshot(supportRef(day),
+            (snap) => window.__applySupportLog(day, snap.exists() ? snap.data().players : {}),
+            (error) => {
+              console.error('Support log read error:', error);
+              setSyncBadge('error', '서폿 기록 오류');
+            });
+        };
+        window.__subscribeSupport(window.__getDayKey());
       } catch (err) {
         console.error('Realtime sync init error:', err);
         setSyncBadge('error', '오프라인 모드');

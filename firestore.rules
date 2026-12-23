@@ -10,5 +10,15 @@ service cloud.firestore {
         && request.resource.data.updatedAt is number
         && request.resource.data.updatedBy == request.auth.uid;
     }
+    match /lol_support_log/{day} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['players', 'updatedAt', 'updatedBy'])
+        && request.resource.data.players is map
+        && request.resource.data.players.size() <= 300
+        && request.resource.data.updatedAt is number
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
   }
 }

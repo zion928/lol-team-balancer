@@ -74,6 +74,97 @@
     let swapPick = null; // { team: 'blue'|'red', lane: 'TOP' }
     let hasEditedSinceBalance = false;
 
+    // ===== 라인 선호 (주/부/가능/비선호) =====
+    const LEVELS = ['main', 'sub', 'ok', 'avoid'];
+    const LEVEL_LABEL = { main: '주', sub: '부', ok: '가능', avoid: '비선호' };
+    const LEVEL_COST = { main: 0, sub: 1, ok: 2, avoid: 5 };
+    const LEVEL_CLASS = {
+      main: 'bg-amber-400 text-slate-950',
+      sub: 'bg-sky-500/30 text-sky-200',
+      ok: 'bg-[#1a2444] text-slate-400',
+      avoid: 'bg-rose-500/20 text-rose-300 line-through'
+    };
+    const PREF_KEY = 'lol_lane_prefs_v1';
+    const SUPPORT_KEY = 'lol_support_log_v1';
+
+    // 하루 = 한국 시간 오전 7시 ~ 다음 날 오전 7시 (UTC+9 - 7시간 = UTC+2)
+    function currentDayKey(now = Date.now()) {
+      return new Date(now + 2 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+    function loadDaily(key) {
+      try {
+        const d = JSON.parse(localStorage.getItem(key));
+        if (d && d.day === currentDayKey() && d.data && typeof d.data === 'object') return d.data;
+      } catch (e) {}
+      return {};
+    }
+    function saveDaily(key, data) {
+      try { localStorage.setItem(key, JSON.stringify({ day: dayKey, data })); } catch (e) {}
+    }
+
+    let dayKey = currentDayKey();
+    let lanePrefs = loadDaily(PREF_KEY); // 직접 바꾼 사람만 { [playerId]: { TOP: 'main', ... } }
+    let supportLog = cleanSupportLog(loadDaily(SUPPORT_KEY)); // { [playerId]: { name, type: 'drawn'|'volunteer' } }
+    let drawnIds = new Set(); // 이번 판 슬롯 당첨자
+    let batchConfirmed = false;
+
+    function cleanSupportLog(raw) {
+      const out = {};
+      Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 300).forEach(([id, v]) => {
+        if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') return;
+        out[id] = { name: cleanName(v.name), type: v.type === 'drawn' ? 'drawn' : 'volunteer' };
+      });
+      return out;
+    }
+
+    // 기본값: 티어표 점수가 가장 높은 라인이 주라인, 두 번째가 부라인
+    function defaultPrefs(player) {
+      const prefs = {};
+      LANES.forEach(l => { prefs[l] = 'ok'; });
+      const ranked = LANES.filter(l => player.scores[l] !== null && player.scores[l] !== undefined)
+        .sort((x, y) => player.scores[y] - player.scores[x]);
+      if (ranked[0]) prefs[ranked[0]] = 'main';
+      if (ranked[1]) prefs[ranked[1]] = 'sub';
+      return prefs;
+    }
+    function getPrefs(player) {
+      const saved = lanePrefs[player.id];
+      return saved && LANES.every(l => LEVELS.includes(saved[l])) ? saved : defaultPrefs(player);
+    }
+    // 오늘 뽑혀서 서폿을 한 사람은 서폿 배정에서 비선호와 같게 취급한다.
+    function getLaneLevel(player, lane) {
+      const log = supportLog[player.id];
+      if (lane === 'SUP' && log && log.type === 'drawn') return 'avoid';
+      return getPrefs(player)[lane];
+    }
+    // 슬롯 면제: 뽑혀서 했거나, 자원해서 했는데 서폿을 비선호로 둔 사람
+    function isDrawExempt(player) {
+      const log = supportLog[player.id];
+      return !!log && (log.type === 'drawn' || getPrefs(player).SUP === 'avoid');
+    }
+
+    // changes: { [playerId]: { name, type } | null(삭제) }
+    function writeSupportLog(changes) {
+      Object.entries(changes).forEach(([id, v]) => {
+        if (v) supportLog[id] = v; else delete supportLog[id];
+      });
+      saveDaily(SUPPORT_KEY, supportLog);
+      if (typeof window.__pushSupportToCloud === 'function') window.__pushSupportToCloud(dayKey, changes);
+    }
+    function rollDay() {
+      const next = currentDayKey();
+      if (next === dayKey) return;
+      dayKey = next;
+      supportLog = {};
+      lanePrefs = {};
+      saveDaily(SUPPORT_KEY, supportLog);
+      saveDaily(PREF_KEY, lanePrefs);
+      if (typeof window.__subscribeSupport === 'function') window.__subscribeSupport(dayKey);
+      updateSelectionUI();
+      renderMatchupBoard();
+    }
+    setInterval(rollDay, 30000);
+
     function savePlayers() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
@@ -230,16 +321,17 @@
 
     // Mode Buttons
     document.querySelectorAll('.mode-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        mode = btn.dataset.mode;
-        document.querySelectorAll('.mode-btn').forEach(b => {
-          b.className = b === btn
-            ? 'mode-btn rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition'
-            : 'mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition';
-        });
-        updateSelectionUI();
-      });
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
     });
+    function setMode(next) {
+      mode = next;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.className = b.dataset.mode === mode
+          ? 'mode-btn rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition'
+          : 'mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition';
+      });
+      updateSelectionUI();
+    }
 
     // Pool Rendering
     function renderPool() {
@@ -313,9 +405,19 @@
             ${LANES.map(l => `<option value="${l}" ${locked === l ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
         ` : '';
+        const prefHtml = `
+          <button data-pref-id="${p.id}" type="button" class="inline-flex gap-0.5 rounded-md p-0.5 hover:bg-[#22305a] transition" title="눌러서 라인 선호 바꾸기" aria-label="${p.name} 라인 선호 바꾸기">
+            ${LANES.map(l => { const lv = getPrefs(p)[l]; return `<span class="rounded px-1 py-0.5 text-[9px] font-extrabold ${LEVEL_CLASS[lv]}">${l}</span>`; }).join('')}
+          </button>`;
+        const log = supportLog[p.id];
+        const logHtml = log ? `
+          <button data-log-id="${p.id}" type="button" class="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition" title="눌러서 기록 지우기">오늘 서폿 ${log.type === 'drawn' ? '완료' : '자원'}</button>
+        ` : '';
         return `
-          <div class="inline-flex items-center gap-1.5 rounded-xl border border-[#2a3865] bg-[#0e152b] px-2.5 py-1.5 text-xs font-bold text-white">
+          <div class="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[#2a3865] bg-[#0e152b] px-2.5 py-1.5 text-xs font-bold text-white">
             <span>${p.name}</span>
+            ${prefHtml}
+            ${logHtml}
             ${selectHtml}
             <button data-remove-id="${p.id}" type="button" class="text-slate-400 hover:text-rose-400 transition">✕</button>
           </div>
@@ -339,6 +441,23 @@
           updateSelectionUI();
         });
       });
+
+      chipsEl.querySelectorAll('[data-pref-id]').forEach(btn => {
+        btn.addEventListener('click', () => openPrefModal(btn.dataset.prefId));
+      });
+      chipsEl.querySelectorAll('[data-log-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = getPlayerById(btn.dataset.logId);
+          if (!p) return;
+          openConfirm('오늘 서폿 기록 삭제', `${p.name}님의 오늘 서폿 기록을 지울까요? 지우면 다시 서폿 뽑기 후보가 됩니다.`, () => {
+            writeSupportLog({ [p.id]: null });
+            updateSelectionUI();
+            showToast(`${p.name}님의 서폿 기록을 지웠습니다.`);
+          });
+        });
+      });
+      document.getElementById('pref-legend').classList.toggle('hidden', count === 0);
+      document.getElementById('btn-draw-support').disabled = count !== 10 || mode === 'fixed';
 
       // Warnings
       const overflowLanes = LANES.filter(l => laneCounts[l] > 2);
@@ -471,88 +590,298 @@
       };
     }
 
-    // Balancing Algorithm (Monte Carlo + Local Optimization)
-    function buildValidAssignment(selectedList) {
-      const slots = { TOP: [], JGL: [], MID: [], ADC: [], SUP: [] };
-      const freePlayers = [];
-      selectedList.forEach(p => {
-        if (mode !== 'free' && lockedLanes[p.id]) {
-          slots[lockedLanes[p.id]].push(p);
-        } else {
-          freePlayers.push(p);
-        }
-      });
+    // Balancing Algorithm (모든 조합 확인)
+    // 비교 순서: 총점 차이 1점 초과분 → 라인 차이 3점 초과분 → 비선호 인원
+    //          → 불편 점수 제곱합 → 추정 점수 인원 → 라인별 차이 합 → 총점 차이
+    const TOTAL_LIMIT = 1;
+    const LANE_LIMIT = 3;
 
-      const openLanes = [];
-      LANES.forEach(l => {
-        while (slots[l].length + openLanes.filter(x => x === l).length < 2) {
-          openLanes.push(l);
-        }
-      });
+    function compareKeys(a, b) {
+      for (let i = 0; i < a.length; i++) {
+        if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] - b[i];
+      }
+      return 0;
+    }
 
-      // Shuffle free players
-      const shuffledFree = [...freePlayers].sort(() => Math.random() - 0.5);
-      openLanes.forEach((l, i) => {
-        if (shuffledFree[i]) slots[l].push(shuffledFree[i]);
-      });
+    function findBestMatchups(selectedList, limit = 4) {
+      const n = selectedList.length;
+      const nL = LANES.length;
+      const eff = selectedList.map(p => LANES.map(l => getEffectiveScore(p, l)));
+      const level = selectedList.map(p => LANES.map(l => getLaneLevel(p, l)));
+      const lockOf = selectedList.map(p => (mode !== 'free' && lockedLanes[p.id]) ? LANES.indexOf(lockedLanes[p.id]) : -1);
+      const lockedAt = LANES.map((_, k) => lockOf.reduce((s, v) => s + (v === k ? 1 : 0), 0));
+      const canPlay = (i, k) => lockOf[i] === k || (lockOf[i] === -1 && lockedAt[k] < 2);
+      const steps = (over) => Math.ceil(Math.max(0, over) / 0.5 - 1e-9); // 기준을 0.5점씩 완화
 
-      const blue = [];
-      const red = [];
-      LANES.forEach(l => {
-        const pair = slots[l];
-        const flip = Math.random() < 0.5;
-        const pB = flip ? pair[0] : pair[1];
-        const pR = flip ? pair[1] : pair[0];
-        const sB = getEffectiveScore(pB, l);
-        const sR = getEffectiveScore(pR, l);
-        blue.push({ id: pB.id, name: pB.name, lane: l, score: sB.score, isEstimated: sB.isEstimated, isLocked: mode !== 'free' && lockedLanes[pB.id] === l });
-        red.push({ id: pR.id, name: pR.name, lane: l, score: sR.score, isEstimated: sR.isEstimated, isLocked: mode !== 'free' && lockedLanes[pR.id] === l });
-      });
-
-      const bTotal = blue.reduce((s, x) => s + x.score, 0);
-      const rTotal = red.reduce((s, x) => s + x.score, 0);
-      const estPenalty = [...blue, ...red].filter(x => x.isEstimated).length * 0.15;
-      return {
-        blue,
-        red,
-        blueTotal: Math.round(bTotal * 10) / 10,
-        redTotal: Math.round(rTotal * 10) / 10,
-        diff: Math.round(Math.abs(bTotal - rTotal) * 10) / 10,
-        rankScore: Math.abs(bTotal - rTotal) + estPenalty
+      const search = (allFlips) => {
+        let top = [];
+        const offer = (key, pairs, mask) => {
+          if (top.length === limit && compareKeys(key, top[limit - 1].key) >= 0) return;
+          top.push({ key, pairs: pairs.map(x => x.slice()), mask });
+          top.sort((x, y) => compareKeys(x.key, y.key));
+          if (top.length > limit) top.pop();
+        };
+        const pairs = [];
+        const evaluate = () => {
+          const d = pairs.map(([i, j], k) => eff[i][k].score - eff[j][k].score);
+          let laneOver = 0, gap = 0, avoid = 0, cost = 0, est = 0;
+          for (let k = 0; k < nL; k++) {
+            const g = Math.abs(d[k]);
+            gap += g;
+            laneOver += steps(g - LANE_LIMIT);
+            for (const i of pairs[k]) {
+              const c = LEVEL_COST[level[i][k]];
+              if (level[i][k] === 'avoid') avoid++;
+              cost += c * c;
+              if (eff[i][k].isEstimated) est++;
+            }
+          }
+          const keyFor = (total) => [steps(total - TOTAL_LIMIT), laneOver, avoid, cost, est, gap, total, Math.random()];
+          let bestTotal = Infinity, bestMask = 0;
+          for (let m = 0; m < (1 << (nL - 1)); m++) { // 마지막 라인은 고정해 좌우 대칭 조합을 제외
+            let t = d[nL - 1];
+            for (let k = 0; k < nL - 1; k++) t += (m >> k & 1) ? -d[k] : d[k];
+            t = Math.abs(t);
+            if (allFlips) offer(keyFor(t), pairs, m);
+            else if (t < bestTotal - 1e-9) { bestTotal = t; bestMask = m; }
+          }
+          if (!allFlips) offer(keyFor(bestTotal), pairs, bestMask);
+        };
+        const fill = (k, used) => {
+          if (k === nL) { evaluate(); return; }
+          for (let i = 0; i < n; i++) {
+            if (used >> i & 1 || !canPlay(i, k)) continue;
+            for (let j = i + 1; j < n; j++) {
+              if (used >> j & 1 || !canPlay(j, k)) continue;
+              if (lockedAt[k] === 1 && lockOf[i] !== k && lockOf[j] !== k) continue;
+              pairs[k] = [i, j];
+              fill(k + 1, used | 1 << i | 1 << j);
+            }
+          }
+        };
+        fill(0, 0);
+        return top;
       };
+
+      let found = search(false);
+      if (found.length < limit) found = search(true); // 대부분 고정된 경우 팀만 바꾼 조합도 보여준다
+      return found.map(({ pairs, mask }) => {
+        const blue = [], red = [];
+        const flipAll = Math.random() < 0.5;
+        LANES.forEach((l, k) => {
+          const swap = (k < nL - 1 && (mask >> k & 1) === 1) !== flipAll;
+          const [b, r] = swap ? [pairs[k][1], pairs[k][0]] : pairs[k];
+          const row = (i) => ({ id: selectedList[i].id, name: selectedList[i].name, lane: l, score: eff[i][k].score, isEstimated: eff[i][k].isEstimated });
+          blue.push(row(b));
+          red.push(row(r));
+        });
+        const bT = blue.reduce((s, x) => s + x.score, 0);
+        const rT = red.reduce((s, x) => s + x.score, 0);
+        return { blue, red, blueTotal: Math.round(bT * 10) / 10, redTotal: Math.round(rT * 10) / 10, diff: Math.round(Math.abs(bT - rT) * 10) / 10 };
+      });
     }
 
     function runBalancing() {
       const selectedList = Array.from(selectedIds).map(id => getPlayerById(id)).filter(Boolean);
       if (selectedList.length !== 10) return;
-
-      const results = [];
-      const seenKeys = new Set();
-      const iterations = 1200;
-      for (let i = 0; i < iterations; i++) {
-        const cand = buildValidAssignment(selectedList);
-        const sig = cand.blue.map(x => `${x.lane}:${x.id}`).join('|');
-        if (!seenKeys.has(sig)) {
-          seenKeys.add(sig);
-          results.push(cand);
-        }
-      }
-      results.sort((a, b) => a.rankScore - b.rankScore);
-      currentMatchups = results.slice(0, 4);
+      const found = findBestMatchups(selectedList);
+      if (!found.length) { showToast('가능한 조합이 없습니다. 고정한 라인을 확인해 주세요.'); return; }
+      currentMatchups = found;
       activeMatchupIdx = 0;
       swapPick = null;
       hasEditedSinceBalance = false;
+      batchConfirmed = false;
       renderMatchupBoard();
       showToast('최적 밸런스 조합을 찾았습니다!');
     }
 
-    document.getElementById('btn-balance').addEventListener('click', () => {
+    function startBalancing() {
       const missing = getMissingPairsForSelected();
-      if (missing.length > 0) {
-        openMissingScoreModal(missing);
-      } else {
-        runBalancing();
+      if (missing.length > 0) openMissingScoreModal(missing);
+      else runBalancing();
+    }
+
+    // ===== 라인 선호 모달 =====
+    const toggleModal = (id, open) => {
+      const el = document.getElementById(id);
+      el.classList.toggle('hidden', !open);
+      el.classList.toggle('flex', open);
+    };
+    let prefEditing = null; // { id, prefs }
+    function openPrefModal(id) {
+      const p = getPlayerById(id);
+      if (!p) return;
+      prefEditing = { id, prefs: { ...getPrefs(p) } };
+      document.getElementById('pref-title').textContent = `${p.name} 라인 선호`;
+      renderPrefRows();
+      toggleModal('pref-modal', true);
+    }
+    function renderPrefRows() {
+      const box = document.getElementById('pref-rows');
+      box.innerHTML = LANES.map(l => `
+        <div class="flex items-center justify-between gap-2 rounded-xl border border-[#232f55] bg-[#0b1020] px-3 py-2">
+          <span class="w-10 text-xs font-extrabold text-slate-200">${l}</span>
+          <div class="flex gap-1">
+            ${LEVELS.map(lv => `<button data-pl="${l}" data-lv="${lv}" type="button" aria-pressed="${prefEditing.prefs[l] === lv}" class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${prefEditing.prefs[l] === lv ? LEVEL_CLASS[lv].replace('line-through', '') + ' ring-1 ring-white/40' : 'bg-[#121930] text-slate-500 hover:text-white'}">${LEVEL_LABEL[lv]}</button>`).join('')}
+          </div>
+        </div>`).join('');
+      box.querySelectorAll('[data-pl]').forEach(btn => btn.addEventListener('click', () => {
+        const { pl: lane, lv } = btn.dataset;
+        const prefs = prefEditing.prefs;
+        const old = prefs[lane];
+        if (old === lv) return;
+        if (lv === 'main' || lv === 'sub') {
+          const holder = LANES.find(l => prefs[l] === lv);
+          if (holder) prefs[holder] = (old === 'main' || old === 'sub') ? old : 'ok';
+        }
+        prefs[lane] = lv;
+        renderPrefRows();
+      }));
+    }
+    document.getElementById('pref-cancel').addEventListener('click', () => toggleModal('pref-modal', false));
+    document.getElementById('pref-reset').addEventListener('click', () => {
+      delete lanePrefs[prefEditing.id];
+      saveDaily(PREF_KEY, lanePrefs);
+      toggleModal('pref-modal', false);
+      updateSelectionUI();
+      renderMatchupBoard();
+    });
+    document.getElementById('pref-apply').addEventListener('click', () => {
+      const levels = Object.values(prefEditing.prefs);
+      if (!levels.includes('main') || !levels.includes('sub')) {
+        showToast('주라인과 부라인을 하나씩 골라 주세요.');
+        return;
       }
+      lanePrefs[prefEditing.id] = prefEditing.prefs;
+      saveDaily(PREF_KEY, lanePrefs);
+      toggleModal('pref-modal', false);
+      updateSelectionUI();
+      renderMatchupBoard();
+    });
+
+    // ===== 서폿 뽑기 (슬롯머신) =====
+    let draw = null; // { volunteers:Set, ignoreExempt, winners:[], phase:'ready'|'spin'|'done' }
+    function randomInt(max) {
+      const limit = Math.floor(0x100000000 / max) * max;
+      const buf = new Uint32Array(1);
+      do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+      return buf[0] % max;
+    }
+    const selectedPlayers = () => Array.from(selectedIds).map(id => getPlayerById(id)).filter(Boolean);
+    const drawPool = () => selectedPlayers().filter(p => !draw.volunteers.has(p.id) && (draw.ignoreExempt || !isDrawExempt(p)));
+
+    document.getElementById('btn-draw-support').addEventListener('click', () => {
+      rollDay();
+      // 이미 SUP으로 고정된 사람은 자원자. 지난 슬롯 당첨자는 다시 후보로 돌린다.
+      const vol = mode === 'free' ? [] : selectedPlayers().filter(p => lockedLanes[p.id] === 'SUP' && !drawnIds.has(p.id)).slice(0, 2);
+      draw = { volunteers: new Set(vol.map(p => p.id)), ignoreExempt: false, winners: [], phase: 'ready' };
+      renderDraw();
+      toggleModal('draw-modal', true);
+    });
+
+    function renderDraw() {
+      const need = 2 - draw.volunteers.size;
+      const pool = drawPool();
+      const short = pool.length < need;
+      const ready = draw.phase === 'ready';
+      document.getElementById('draw-people').innerHTML = selectedPlayers().map(p => {
+        const vol = draw.volunteers.has(p.id);
+        const ex = !vol && !draw.ignoreExempt && isDrawExempt(p);
+        const cls = vol ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : ex ? 'border-[#232f55] bg-transparent text-slate-500 line-through' : 'border-[#334375] bg-[#0b1020] text-slate-200';
+        return `<button data-vol-id="${p.id}" type="button" ${ready ? '' : 'disabled'} aria-pressed="${vol}" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition ${cls}">${p.name}${vol ? ' · 자원' : ex ? ' · 면제' : ''}</button>`;
+      }).join('');
+      document.querySelectorAll('[data-vol-id]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.dataset.volId;
+        if (draw.volunteers.has(id)) draw.volunteers.delete(id);
+        else if (draw.volunteers.size >= 2) { showToast('서폿은 2명까지입니다.'); return; }
+        else draw.volunteers.add(id);
+        renderDraw();
+      }));
+      if (ready) {
+        document.getElementById('draw-reels').innerHTML = Array.from({ length: need }, () => `
+          <div class="relative h-16 flex-1 overflow-hidden rounded-xl border-2 border-amber-400/60 bg-[#0b1020]">
+            <div data-reel class="will-change-transform"><div class="flex h-16 items-center justify-center text-2xl font-black text-slate-600">?</div></div>
+          </div>`).join('');
+      }
+      document.getElementById('draw-status').textContent =
+        draw.phase === 'done' ? `당첨: ${draw.winners.map(p => p.name).join(', ')}`
+        : draw.phase === 'spin' ? '두구두구...'
+        : need === 0 ? '자원자 2명으로 서폿이 다 찼어요.'
+        : short ? `후보가 ${pool.length}명이라 ${need}명을 뽑을 수 없어요. 오늘 면제를 이번만 풀고 뽑을까요?`
+        : `후보 ${pool.length}명 중 ${need}명을 뽑아요. 확률은 모두 같아요.`;
+      const main = document.getElementById('draw-main');
+      main.textContent = draw.phase === 'done' || need === 0 ? 'SUP 고정하고 조합 찾기' : short ? '면제 풀고 전원에서' : '슬롯 돌리기';
+      main.disabled = draw.phase === 'spin';
+      document.getElementById('draw-cancel').disabled = draw.phase === 'spin';
+    }
+
+    function spinReels() {
+      const need = 2 - draw.volunteers.size;
+      const pool = drawPool();
+      const bag = [...pool];
+      draw.winners = Array.from({ length: need }, () => bag.splice(randomInt(bag.length), 1)[0]);
+      draw.phase = 'spin';
+      renderDraw();
+      const H = 64;
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let last = 0;
+      document.querySelectorAll('[data-reel]').forEach((reel, r) => {
+        const names = Array.from({ length: 28 + r * 10 }, () => pool[randomInt(pool.length)].name).concat(draw.winners[r].name);
+        reel.innerHTML = names.map(nm => `<div class="flex h-16 items-center justify-center px-2 text-xl font-black text-amber-300"><span class="truncate">${nm}</span></div>`).join('');
+        const ms = calm ? 200 : 2600 + r * 1100;
+        last = Math.max(last, ms);
+        reel.style.transition = 'none';
+        reel.style.transform = 'translateY(0)';
+        reel.getBoundingClientRect();
+        reel.style.transition = `transform ${ms}ms cubic-bezier(0.12, 0.75, 0.15, 1)`;
+        reel.style.transform = `translateY(-${(names.length - 1) * H}px)`;
+      });
+      setTimeout(() => { draw.phase = 'done'; renderDraw(); }, last + 150);
+    }
+
+    document.getElementById('draw-cancel').addEventListener('click', () => toggleModal('draw-modal', false));
+    document.getElementById('draw-main').addEventListener('click', () => {
+      const need = 2 - draw.volunteers.size;
+      if (draw.phase === 'ready' && need > 0) {
+        if (drawPool().length < need) { draw.ignoreExempt = true; renderDraw(); return; }
+        spinReels();
+        return;
+      }
+      if (mode === 'free') lockedLanes = {};
+      Object.keys(lockedLanes).forEach(id => { if (lockedLanes[id] === 'SUP') delete lockedLanes[id]; });
+      draw.volunteers.forEach(id => { lockedLanes[id] = 'SUP'; });
+      draw.winners.forEach(p => { lockedLanes[p.id] = 'SUP'; });
+      drawnIds = new Set(draw.winners.map(p => p.id));
+      toggleModal('draw-modal', false);
+      setMode('hybrid');
+      if (document.getElementById('btn-balance').disabled) showToast('라인 고정을 확인해 주세요.');
+      else startBalancing();
+    });
+
+    // ===== 조합 확정: 오늘 서폿 기록 =====
+    document.getElementById('btn-confirm-matchup').addEventListener('click', () => {
+      if (!currentMatchups.length || batchConfirmed) return;
+      rollDay();
+      const m = currentMatchups[activeMatchupIdx];
+      const sups = [m.blue, m.red].map(t => t.find(x => x.lane === 'SUP'));
+      const changes = {};
+      sups.forEach(s => {
+        const before = supportLog[s.id];
+        const drawn = drawnIds.has(s.id) || (before && before.type === 'drawn');
+        changes[s.id] = { name: s.name, type: drawn ? 'drawn' : 'volunteer' };
+      });
+      writeSupportLog(changes);
+      // 다음 판을 위해 SUP 고정을 푼다.
+      Object.keys(lockedLanes).forEach(id => { if (lockedLanes[id] === 'SUP') delete lockedLanes[id]; });
+      drawnIds = new Set();
+      batchConfirmed = true;
+      updateSelectionUI();
+      renderMatchupBoard();
+      showToast(`오늘 서폿 기록: ${sups.map(s => s.name).join(', ')}`);
+    });
+
+    document.getElementById('btn-balance').addEventListener('click', () => {
+      startBalancing();
     });
 
     document.getElementById('btn-rebalance-edited').addEventListener('click', () => {
@@ -604,6 +933,14 @@
       document.getElementById('banner-blue-total').textContent = m.blueTotal.toFixed(1);
       document.getElementById('banner-red-total').textContent = m.redTotal.toFixed(1);
       rebalBtn.classList.toggle('hidden', !hasEditedSinceBalance);
+      const levelOf = (r) => { const p = getPlayerById(r.id); return p ? getLaneLevel(p, r.lane) : 'ok'; };
+      const avoided = [...m.blue, ...m.red].filter(r => levelOf(r) === 'avoid' && !(r.lane === 'SUP' && (batchConfirmed || drawnIds.has(r.id))));
+      const avoidNote = document.getElementById('avoid-note');
+      avoidNote.classList.toggle('hidden', avoided.length === 0);
+      avoidNote.textContent = `비선호 배정 ${avoided.length}명: ${avoided.map(r => `${r.name}(${r.lane})`).join(', ')}`;
+      const confirmBtn = document.getElementById('btn-confirm-matchup');
+      confirmBtn.disabled = batchConfirmed;
+      confirmBtn.textContent = batchConfirmed ? '확정됨' : '이 조합으로 확정';
 
       const renderTeamCard = (teamKey, title, colorClass, borderClass, total, rows) => `
         <div class="rounded-2xl border ${borderClass} bg-[#0e152b] p-4 shadow-xl">
@@ -626,7 +963,8 @@
                     <span class="w-10 rounded-md bg-[#1d284a] py-0.5 text-center text-[10px] font-extrabold text-slate-300">${r.lane}</span>
                     <span class="text-xs font-bold text-white">${r.name}</span>
                     ${r.isEstimated ? '<span class="rounded bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">추정</span>' : ''}
-                    ${r.isLocked ? '<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] text-amber-300" title="포지션 고정">🔒</span>' : ''}
+                    ${levelOf(r) !== 'ok' ? `<span class="rounded px-1.5 py-0.5 text-[9px] font-extrabold ${LEVEL_CLASS[levelOf(r)].replace('line-through', '')}">${LEVEL_LABEL[levelOf(r)]}</span>` : ''}
+                    ${mode !== 'free' && lockedLanes[r.id] === r.lane ? '<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] text-amber-300" title="포지션 고정">🔒</span>' : ''}
                   </div>
                   <button data-edit-score-team="${teamKey}" data-edit-score-lane="${r.lane}" type="button" class="rounded-lg border border-[#334375] bg-[#0b1020] px-2.5 py-1 text-xs font-extrabold text-amber-300 hover:border-amber-400 hover:bg-amber-400/15 transition" title="클릭해 점수 수정">
                     ${r.score.toFixed(1)}
@@ -843,6 +1181,8 @@
         selectedIds.clear();
         lockedLanes = {};
         sessionScoreOverrides = {};
+        lanePrefs = {};
+        saveDaily(PREF_KEY, lanePrefs);
         savePlayers();
         renderEditor();
         updateSelectionUI();
@@ -883,6 +1223,8 @@
         selectedIds.clear();
         lockedLanes = {};
         sessionScoreOverrides = {};
+        lanePrefs = {};
+        saveDaily(PREF_KEY, lanePrefs);
         savePlayers();
         renderEditor();
         updateSelectionUI();
@@ -901,6 +1243,14 @@
     window.__getLolPlayers = () => (typeof players !== 'undefined' ? players : []);
     window.__setLolPlayers = (nextPlayers) => {
       players = cleanPlayers(nextPlayers);
+    };
+    window.__getDayKey = () => dayKey;
+    window.__applySupportLog = (day, raw) => {
+      if (day !== dayKey) return;
+      supportLog = cleanSupportLog(raw);
+      saveDaily(SUPPORT_KEY, supportLog);
+      updateSelectionUI();
+      renderMatchupBoard();
     };
     window.__savePlayersLocal = () => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(players)); } catch (e) {}
