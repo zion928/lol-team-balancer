@@ -12,6 +12,11 @@
       background-color: #0b1020;
       color: #e2e8f0;
     }
+    /* Coin toss */
+    .coin-stage { perspective: 800px; display: flex; justify-content: center; }
+    .coin { position: relative; width: 112px; height: 112px; transform-style: preserve-3d; }
+    .coin-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 5px solid rgba(255,255,255,.35); font-size: 44px; font-weight: 900; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .coin-back { transform: rotateY(180deg); }
     /* Custom scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0f162b; }
@@ -315,10 +320,33 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261223c"></script>
+  <!-- Coin Toss Modal -->
+  <div id="toss-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
+      <h3 class="text-base font-extrabold text-white">코인토스</h3>
+      <div id="toss-teams" class="mt-3 flex gap-2"></div>
+      <div class="coin-stage mt-6">
+        <div id="toss-coin" class="coin">
+          <div class="coin-face bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950">A</div>
+          <div class="coin-face coin-back bg-gradient-to-br from-emerald-300 to-teal-600 text-slate-950">B</div>
+        </div>
+      </div>
+      <p id="toss-status" aria-live="polite" class="mt-5 text-center text-sm font-bold text-amber-300"></p>
+      <div id="toss-pick" class="mt-4 hidden gap-2">
+        <button data-side="blue" type="button" class="flex-1 rounded-xl border border-sky-400/60 bg-sky-500/20 py-3 text-sm font-black text-sky-300 hover:bg-sky-500/35 transition">블루 진영</button>
+        <button data-side="red" type="button" class="flex-1 rounded-xl border border-rose-400/60 bg-rose-500/20 py-3 text-sm font-black text-rose-300 hover:bg-rose-500/35 transition">레드 진영</button>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="toss-later" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40 transition">나중에</button>
+        <button id="toss-throw" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-40 transition">동전 던지기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261223d"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
-  <script src="firebase-config.js?v=20261223c"></script>
+  <script src="firebase-config.js?v=20261223d"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";

@@ -107,6 +107,7 @@
     let supportLog = cleanSupportLog(loadDaily(SUPPORT_KEY)); // { [playerId]: { name, type: 'drawn'|'volunteer' } }
     let drawnIds = new Set(); // 이번 판 슬롯 당첨자
     let batchConfirmed = false;
+    let confirmedMatchup = null; // 확정한 조합 (코인토스 대상)
 
     function cleanSupportLog(raw) {
       const out = {};
@@ -693,6 +694,7 @@
       swapPick = null;
       hasEditedSinceBalance = false;
       batchConfirmed = false;
+      confirmedMatchup = null;
       renderMatchupBoard();
       showToast('최적 밸런스 조합을 찾았습니다!');
     }
@@ -862,7 +864,8 @@
 
     // ===== 조합 확정: 오늘 서폿 기록 =====
     document.getElementById('btn-confirm-matchup').addEventListener('click', () => {
-      if (!currentMatchups.length || batchConfirmed) return;
+      if (!currentMatchups.length) return;
+      if (batchConfirmed) { openToss(); return; }
       rollDay();
       const m = currentMatchups[activeMatchupIdx];
       const sups = [m.blue, m.red].map(t => t.find(x => x.lane === 'SUP'));
@@ -877,10 +880,76 @@
       Object.keys(lockedLanes).forEach(id => { if (lockedLanes[id] === 'SUP') delete lockedLanes[id]; });
       drawnIds = new Set();
       batchConfirmed = true;
+      confirmedMatchup = m;
       updateSelectionUI();
       renderMatchupBoard();
       showToast(`오늘 서폿 기록: ${sups.map(s => s.name).join(', ')}`);
+      openToss();
     });
+
+    // ===== 코인토스: 이긴 팀이 진영 선택 =====
+    // toss = { teams: [A팀, B팀], winner: 0|1, phase: 'ready'|'spin'|'pick'|'done', winnerSide }
+    // 결과를 조합에 붙여 두므로 창을 닫았다 열어도 다시 던질 수 없다.
+    function openToss() {
+      const m = confirmedMatchup;
+      if (!m || (m.toss && m.toss.phase === 'done')) return;
+      if (!m.toss) {
+        m.toss = { phase: 'ready' };
+        const coin = document.getElementById('toss-coin');
+        coin.style.transition = 'none';
+        coin.style.transform = 'rotateY(0deg)';
+      }
+      if (m.toss.phase === 'ready') m.toss.teams = [m.blue, m.red]; // 던지기 전 수동 스왑을 반영
+      renderToss();
+      toggleModal('toss-modal', true);
+    }
+    function renderToss() {
+      const t = confirmedMatchup.toss;
+      const decided = t.phase === 'pick';
+      document.getElementById('toss-teams').innerHTML = t.teams.map((rows, i) => `
+        <div class="flex-1 rounded-xl border px-3 py-2 transition ${decided && t.winner === i ? 'border-amber-400 bg-amber-400/10' : 'border-[#232f55] bg-[#0b1020]'} ${decided && t.winner !== i ? 'opacity-50' : ''}">
+          <div class="text-xs font-black ${i === 0 ? 'text-amber-300' : 'text-emerald-300'}">${'AB'[i]}팀</div>
+          <div class="mt-1 text-[11px] leading-relaxed text-slate-300">${rows.map(r => r.name).join(', ')}</div>
+        </div>`).join('');
+      document.getElementById('toss-status').textContent =
+        t.phase === 'spin' ? '빙글빙글...' : decided ? `${'AB'[t.winner]}팀 승리! 진영을 골라 주세요.` : '이긴 팀이 진영을 골라요.';
+      document.getElementById('toss-throw').classList.toggle('hidden', decided);
+      document.getElementById('toss-throw').disabled = t.phase === 'spin';
+      document.getElementById('toss-later').disabled = t.phase === 'spin';
+      document.getElementById('toss-pick').classList.toggle('hidden', !decided);
+      document.getElementById('toss-pick').classList.toggle('flex', decided);
+    }
+    document.getElementById('toss-later').addEventListener('click', () => toggleModal('toss-modal', false));
+    document.getElementById('toss-throw').addEventListener('click', () => {
+      const t = confirmedMatchup.toss;
+      if (t.phase !== 'ready') return;
+      t.winner = randomInt(2);
+      t.phase = 'spin';
+      renderToss();
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ms = calm ? 200 : 2600;
+      const coin = document.getElementById('toss-coin');
+      coin.getBoundingClientRect();
+      coin.style.transition = `transform ${ms}ms cubic-bezier(0.15, 0.7, 0.2, 1)`;
+      coin.style.transform = `rotateY(${(calm ? 0 : 360 * 7) + t.winner * 180}deg)`;
+      setTimeout(() => { t.phase = 'pick'; renderToss(); }, ms + 150);
+    });
+    document.querySelectorAll('[data-side]').forEach(btn => btn.addEventListener('click', () => {
+      const m = confirmedMatchup;
+      const t = m && m.toss;
+      if (!t || t.phase !== 'pick') return;
+      const side = btn.dataset.side;
+      const win = t.teams[t.winner], lose = t.teams[1 - t.winner];
+      m.blue = side === 'blue' ? win : lose;
+      m.red = side === 'blue' ? lose : win;
+      t.winnerSide = side;
+      t.phase = 'done';
+      swapPick = null;
+      activeMatchupIdx = currentMatchups.indexOf(m);
+      toggleModal('toss-modal', false);
+      renderMatchupBoard();
+      showToast(`${'AB'[t.winner]}팀이 ${side === 'blue' ? '블루' : '레드'} 진영을 골랐습니다.`);
+    }));
 
     document.getElementById('btn-balance').addEventListener('click', () => {
       startBalancing();
@@ -941,8 +1010,12 @@
       avoidNote.classList.toggle('hidden', avoided.length === 0);
       avoidNote.textContent = `비선호 배정 ${avoided.length}명: ${avoided.map(r => `${r.name}(${r.lane})`).join(', ')}`;
       const confirmBtn = document.getElementById('btn-confirm-matchup');
-      confirmBtn.disabled = batchConfirmed;
-      confirmBtn.textContent = batchConfirmed ? '확정됨' : '이 조합으로 확정';
+      const tossDone = !!(confirmedMatchup && confirmedMatchup.toss && confirmedMatchup.toss.phase === 'done');
+      const isConfirmed = m === confirmedMatchup;
+      confirmBtn.disabled = batchConfirmed && (tossDone || !isConfirmed);
+      confirmBtn.textContent = !batchConfirmed ? '이 조합으로 확정'
+        : !isConfirmed ? `${currentMatchups.indexOf(confirmedMatchup) + 1}안 확정됨`
+        : tossDone ? '확정됨' : '코인토스 하기';
 
       const renderTeamCard = (teamKey, title, colorClass, borderClass, total, rows) => `
         <div class="rounded-2xl border ${borderClass} bg-[#0e152b] p-4 shadow-xl">
@@ -950,6 +1023,7 @@
             <div class="flex items-center gap-2">
               <span class="h-2.5 w-2.5 rounded-full ${teamKey === 'blue' ? 'bg-sky-400' : 'bg-rose-400'}"></span>
               <h3 class="text-sm font-black tracking-wide ${colorClass}">${title}</h3>
+              ${m.toss && m.toss.phase === 'done' && m.toss.winnerSide === teamKey ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">코인토스 승</span>' : ''}
             </div>
             <div class="text-right">
               <div class="text-sm font-black text-white">총점 <span class="${colorClass}">${total.toFixed(1)}</span></div>
@@ -1164,6 +1238,7 @@
         '----------------------------------------',
         `🔴 RED TEAM (총점 ${m.redTotal.toFixed(1)})`,
         ...m.red.map(r => `  ${r.lane} │ ${r.name} (${r.score.toFixed(1)})`),
+        ...(m.toss && m.toss.phase === 'done' ? ['----------------------------------------', `🪙 코인토스 승: ${m.toss.winnerSide === 'blue' ? 'BLUE' : 'RED'} TEAM (진영 선택)`] : []),
         '```'
       ];
       return lines.join('\n');
