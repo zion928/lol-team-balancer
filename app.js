@@ -682,9 +682,9 @@
       const text = e.clipboardData && e.clipboardData.getData('text');
       if (text && openRoster(text)) e.preventDefault();
     });
-    searchBox.addEventListener('input', () => {
-      if ((searchBox.value.match(/@/g) || []).length >= 2 && openRoster(searchBox.value)) searchBox.value = '';
-      renderPool();
+    searchBox.addEventListener('input', renderPool);
+    searchBox.addEventListener('keydown', (e) => { // 직접 입력한 명단은 Enter로 연다
+      if (e.key === 'Enter' && !e.isComposing && openRoster(searchBox.value)) { searchBox.value = ''; renderPool(); }
     });
     document.getElementById('btn-clear-selection').addEventListener('click', () => {
       if (selectedIds.size) replaceSelection([], '선택을 비웠습니다.');
