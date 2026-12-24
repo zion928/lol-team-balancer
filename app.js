@@ -436,7 +436,7 @@
       list.innerHTML = filtered.map(p => {
         const isSel = selectedIds.has(p.id);
         return `
-          <div class="flex items-center justify-between gap-2 rounded-xl border ${isSel ? 'border-blue-500/60 bg-blue-500/10' : 'border-[#202c50] bg-[#0e152b]'} py-1 pl-3 pr-1.5 transition">
+          <div class="flex items-center justify-between gap-2 rounded-xl border ${isSel ? 'border-blue-500/60 bg-blue-500/10' : 'border-[#202c50] bg-[#0e152b]'} ${guests.includes(p) ? 'col-span-2 sm:col-span-1 ' : ''}min-w-0 py-1 pl-2.5 pr-1.5 transition">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full ${isSel ? 'bg-blue-400' : 'bg-slate-600'}"></span>
@@ -444,7 +444,7 @@
                 ${guests.includes(p) ? `<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[12px] font-bold text-amber-300">용병</span><button data-guest-del="${p.id}" type="button" class="-my-1 px-2 py-1 text-xs text-slate-400 hover:text-rose-400" aria-label="${p.name} 용병 삭제">✕</button>` : ''}
               </div>
             </div>
-            <button data-toggle-id="${p.id}" type="button" class="min-h-[32px] w-[60px] shrink-0 rounded-lg text-[13px] font-bold transition ${isSel ? 'bg-blue-600 text-white' : 'bg-[#1a2444] text-slate-300 hover:bg-[#243260]'}">
+            <button data-toggle-id="${p.id}" type="button" class="min-h-[32px] w-[54px] shrink-0 rounded-lg text-[13px] font-bold transition ${isSel ? 'bg-blue-600 text-white' : 'bg-[#1a2444] text-slate-300 hover:bg-[#243260]'}">
               ${isSel ? '선택됨' : '선택'}
             </button>
           </div>
@@ -1285,7 +1285,7 @@
         banner.classList.add('hidden');
         board.innerHTML = `
           <div class="col-span-full rounded-2xl border border-dashed border-[#2a3865] bg-[#0e152b]/60 p-10 text-center">
-            <p class="text-sm font-bold text-slate-300">10명 또는 20명을 선택하세요</p>
+            <p class="text-sm font-bold text-slate-300">10명 또는 20명을 선택하고 팀 짜기를 누르세요</p>
           </div>
         `;
         return;

@@ -64,9 +64,9 @@
 
   <main class="mx-auto max-w-7xl px-4 py-6">
     <!-- TAB 1: BALANCER -->
-    <section id="tab-balancer" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <section id="tab-balancer" class="grid grid-cols-1 gap-6 lg:grid-cols-[288px_minmax(0,1fr)]">
       <!-- Left: Player Selector -->
-      <div class="lg:col-span-4 space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
           <div class="flex items-center justify-between">
             <div>
@@ -76,13 +76,13 @@
             <span id="selected-count-badge" class="shrink-0 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">0 / 10명</span>
           </div>
 
-          <div class="mt-3 flex flex-wrap gap-2 sm:flex-nowrap">
+          <div class="mt-3 flex flex-wrap gap-2 sm:flex-nowrap lg:flex-wrap">
             <input id="player-search" type="text" placeholder="이름 검색, 명단 붙여넣기" aria-label="이름 검색, 디스코드 명단 붙여넣기" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
-            <button id="btn-random-10" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">랜덤 10</button>
-            <button id="btn-clear-selection" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-300 hover:bg-[#22305a] transition">비우기</button>
+            <button id="btn-random-10" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none lg:flex-1 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">랜덤 10</button>
+            <button id="btn-clear-selection" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none lg:flex-1 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-300 hover:bg-[#22305a] transition">비우기</button>
           </div>
 
-          <div id="player-pool-list" class="mt-3 max-h-[440px] lg:max-h-[560px] space-y-1 overflow-y-auto pr-1"></div>
+          <div id="player-pool-list" class="mt-3 max-h-[440px] lg:max-h-[560px] grid grid-cols-2 gap-1 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-1"></div>
 
           <!-- Quick Guest Add -->
           <details class="mt-4 rounded-xl border border-[#232f55] bg-[#0d1428] p-3">
@@ -107,7 +107,7 @@
       </div>
 
       <!-- Right: Mode Controls & Matchup Board -->
-      <div class="lg:col-span-8 space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <!-- Mode Switch -->
@@ -368,7 +368,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224i"></script>
+  <script src="app.js?v=20261224j"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
   <script src="firebase-config.js?v=20261224e"></script>
