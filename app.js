@@ -484,7 +484,7 @@
       document.getElementById('selected-count-max').textContent = `${teamCount() * 5}`;
       const sizeHint = document.getElementById('size-hint');
       sizeHint.classList.toggle('hidden', count <= 10);
-      sizeHint.textContent = count === 20 ? '20명: A·B·C·D 4팀으로 짜요. 코인토스는 없어요.'
+      sizeHint.textContent = count === 20 ? '20명: A·B·C·D 4팀으로 짜요.'
         : `4팀은 ${20 - count}명이 더 필요해요. 2팀으로 하려면 ${count - 10}명을 빼 주세요.`;
       renderPool();
 
