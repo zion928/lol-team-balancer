@@ -191,7 +191,34 @@
     }
     setInterval(rollDay, 30000);
 
+    // 티어표 수정 권한. 실제 차단은 firestore.rules가 하고, 여기서는 화면만 맞춘다.
+    let canEdit = false;
+    window.__setCanEdit = (v) => {
+      canEdit = v;
+      document.body.classList.toggle('can-edit', v);
+      document.getElementById('editor-hint').textContent = v ? '0~10점. 수정하면 모두에게 반영됩니다' : '0~10점. 수정은 관리자만 할 수 있습니다';
+      if (!v) closeAdminModals();
+      renderEditor();
+    };
+    function closeAdminModals() {
+      const m = document.getElementById('import-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // 관리자 링크(#admin=키): 주소창에 키가 남지 않게 읽자마자 지운다.
+    function takeAdminKey() {
+      const m = location.hash.match(/^#admin=([A-Za-z0-9_-]{20,64})$/);
+      if (!m) return;
+      window.__adminKeyFromLink = m[1];
+      history.replaceState(null, '', location.pathname + location.search);
+      if (window.__checkAdmin) window.__checkAdmin();
+    }
+    takeAdminKey();
+    window.addEventListener('hashchange', takeAdminKey);
+
     function savePlayers() {
+      if (!canEdit) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
       } catch (e) {}
@@ -743,7 +770,7 @@
         const v = document.getElementById(`guest-${l}`).value;
         scores[l] = v === '' ? null : Number(v);
       });
-      const permanent = document.getElementById('guest-permanent').checked;
+      const permanent = canEdit && document.getElementById('guest-permanent').checked;
       const newP = addGuest(name, scores);
       if (permanent) {
         guests = guests.filter(g => g !== newP);
@@ -806,7 +833,7 @@
         runBalancing();
       };
       document.getElementById('missing-apply-btn').onclick = () => {
-        const saveDb = document.getElementById('missing-save-db').checked;
+        const saveDb = canEdit && document.getElementById('missing-save-db').checked;
         let changedDb = false;
         missingList.forEach((m, idx) => {
           const inp = container.querySelector(`[data-missing-idx="${idx}"]`);
@@ -1444,7 +1471,7 @@
       editingRow.isEstimated = false;
       sessionScoreOverrides[`${editingRow.id}:${editingRow.lane}`] = val;
 
-      if (document.getElementById('score-modal-save-db').checked) {
+      if (canEdit && document.getElementById('score-modal-save-db').checked) {
         const p = getPlayerById(editingRow.id);
         if (p) {
           p.scores[editingRow.lane] = val;
@@ -1466,6 +1493,7 @@
         sel.options[0].textContent = `자동 ${LANES.find(l => defaultPrefs({ ...p, [k]: undefined })[l] === k) || ''}`;
       });
     }
+    const hasEd = (v) => v !== null && v !== undefined;
     function renderEditor() {
       const q = document.getElementById('editor-search').value.trim().toLowerCase();
       const tbody = document.getElementById('editor-tbody');
@@ -1475,18 +1503,18 @@
           <td class="sticky left-0 z-10 max-w-[110px] bg-[#11182f] py-1.5 pr-2 font-bold text-white">${p.name}</td>
           ${LANES.map(l => `
             <td class="px-0.5 py-1.5 text-center sm:px-1">
-              <input data-ed-id="${p.id}" data-ed-lane="${l}" type="number" step="0.5" min="0" max="10" value="${p.scores[l] !== null && p.scores[l] !== undefined ? p.scores[l] : ''}" aria-label="${p.name} ${l} 점수" placeholder="-" class="no-spin w-11 rounded-lg border border-[#2a3865] bg-[#0b1020] px-0.5 py-2 sm:w-16 text-center text-xs font-bold text-amber-300 placeholder-slate-600 focus:border-amber-400 focus:outline-none" />
+              ${canEdit ? `<input data-ed-id="${p.id}" data-ed-lane="${l}" type="number" step="0.5" min="0" max="10" value="${p.scores[l] !== null && p.scores[l] !== undefined ? p.scores[l] : ''}" aria-label="${p.name} ${l} 점수" placeholder="-" class="no-spin w-11 rounded-lg border border-[#2a3865] bg-[#0b1020] px-0.5 py-2 sm:w-16 text-center text-xs font-bold text-amber-300 placeholder-slate-600 focus:border-amber-400 focus:outline-none" />` : `<span class="text-xs font-bold ${hasEd(p.scores[l]) ? 'text-amber-300' : 'text-slate-500'}">${hasEd(p.scores[l]) ? Number(p.scores[l]).toFixed(1) : '-'}</span>`}
             </td>
           `).join('')}
           ${['main', 'sub'].map(k => `
             <td class="px-1 py-1.5">
-              <select data-ed-main="${p.id}" data-ed-kind="${k}" aria-label="${p.name} ${k === 'main' ? '주라인' : '부라인'}" class="w-28 rounded-lg border border-[#2a3865] bg-[#0b1020] px-1.5 py-2 text-xs font-bold ${p[k] ? (k === 'main' ? 'text-amber-300' : 'text-sky-300') : 'text-slate-400'}">
+              ${canEdit ? `<select data-ed-main="${p.id}" data-ed-kind="${k}" aria-label="${p.name} ${k === 'main' ? '주라인' : '부라인'}" class="w-28 rounded-lg border border-[#2a3865] bg-[#0b1020] px-1.5 py-2 text-xs font-bold ${p[k] ? (k === 'main' ? 'text-amber-300' : 'text-sky-300') : 'text-slate-400'}">
                 <option value="">자동 ${LANES.find(l => defaultPrefs({ ...p, [k]: undefined })[l] === k) || ''}</option>
                 ${LANES.map(l => `<option value="${l}" ${p[k] === l ? 'selected' : ''}>${l}</option>`).join('')}
-              </select>
+              </select>` : `<span class="text-xs font-bold ${k === 'main' ? 'text-amber-300' : 'text-sky-300'}">${LANES.find(l => defaultPrefs(p)[l] === k) || '-'}</span>`}
             </td>`).join('')}
           <td class="py-1.5 pl-1 text-right">
-            <button data-del-id="${p.id}" type="button" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[13px] font-bold text-rose-300 hover:bg-rose-500/20 transition">삭제</button>
+            ${canEdit ? `<button data-del-id="${p.id}" type="button" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[13px] font-bold text-rose-300 hover:bg-rose-500/20 transition">삭제</button>` : ''}
           </td>
         </tr>
       `).join('');
@@ -1524,6 +1552,7 @@
           const p = getPlayerById(id);
           if (!p) return;
           openConfirm('멤버 삭제', `${p.name}을(를) 모두의 티어표에서 삭제합니다`, () => {
+            if (!canEdit) return;
             players = players.filter(x => x.id !== id);
             selectedIds.delete(id);
             delete lockedLanes[id];
@@ -1538,6 +1567,7 @@
 
     document.getElementById('editor-search').addEventListener('input', renderEditor);
     document.getElementById('btn-add-player').addEventListener('click', () => {
+      if (!canEdit) return;
       const name = cleanName(document.getElementById('new-player-name').value);
       if (!name) { showToast('이름을 입력하세요'); return; }
       players.unshift({ id: 'p_' + Date.now(), name, scores: { TOP: null, JGL: null, MID: null, ADC: null, SUP: null } });
@@ -1596,6 +1626,7 @@
 
     document.getElementById('btn-reset-db').addEventListener('click', () => {
       openConfirm('처음 티어표로 복원', '모두의 티어표에서 수정한 점수와 추가한 멤버가 사라집니다. 되돌릴 수 없습니다', () => {
+        if (!canEdit) return;
         players = JSON.parse(JSON.stringify(DEFAULT_PLAYERS));
         selectedIds.clear();
         lockedLanes = {};
@@ -1631,6 +1662,7 @@
       if (e.target.id === 'import-modal') closeImportModal();
     });
     document.getElementById('import-modal-apply').addEventListener('click', () => {
+      if (!canEdit) return;
       const raw = document.getElementById('import-json-input').value.trim();
       if (!raw) {
         showToast('공유 코드를 붙여넣으세요');

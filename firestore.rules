@@ -1,9 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 관리자 키. 실제 값은 Firebase 콘솔에만 넣고 이 저장소에는 올리지 않는다.
+    // 키를 바꿔 게시하면 기존 관리자 기기는 모두 해제된다.
+    function adminKey() { return 'SET_IN_CONSOLE'; }
+    function isAdmin() {
+      return request.auth != null
+        && adminKey().size() >= 20
+        && exists(/databases/$(database)/documents/lol_admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/lol_admins/$(request.auth.uid)).data.key == adminKey();
+    }
+    match /lol_admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && adminKey().size() >= 20
+        && request.resource.data.keys().hasOnly(['key', 'at'])
+        && request.resource.data.key == adminKey()
+        && request.resource.data.at is number;
+    }
     match /lol_tier_board/shared_players {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['players', 'updatedAt', 'updatedBy'])
         && request.resource.data.players is string
         && request.resource.data.players.size() < 100000

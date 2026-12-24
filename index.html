@@ -20,6 +20,8 @@
     .coin-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 5px solid rgba(255,255,255,.35); font-size: 44px; font-weight: 900; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .coin-back { transform: rotateY(180deg); }
     button:focus-visible, select:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+    body:not(.can-edit) .admin-only { display: none !important; }
+    body:not(.can-edit) #tab-editor table { min-width: 460px; }
     .no-spin { appearance: textfield; -moz-appearance: textfield; }
     .no-spin::-webkit-inner-spin-button, .no-spin::-webkit-outer-spin-button { appearance: none; margin: 0; }
     body { word-break: keep-all; }
@@ -96,7 +98,7 @@
                 <input id="guest-ADC" type="number" step="0.5" min="0" max="10" placeholder="ADC" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
                 <input id="guest-SUP" type="number" step="0.5" min="0" max="10" placeholder="SUP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
               </div>
-              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-slate-300">
+              <label class="admin-only flex cursor-pointer items-center gap-2 text-[13px] text-slate-300">
                 <input id="guest-permanent" type="checkbox" class="h-3.5 w-3.5 rounded accent-amber-400" />
                 <span>티어표에도 등록</span>
               </label>
@@ -181,19 +183,19 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 class="text-base font-extrabold text-white">티어표</h2>
-            <p class="text-xs text-slate-400">0~10점. 수정하면 모두에게 반영됩니다</p>
+            <p id="editor-hint" class="text-xs text-slate-400">0~10점</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btn-export-json" type="button" class="rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition sm:text-sm">공유 코드 복사</button>
-            <button id="btn-import-json" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition sm:text-sm">공유 코드 불러오기</button>
-            <button id="btn-reset-db" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition sm:text-sm">처음 티어표로 복원</button>
+            <button id="btn-import-json" type="button" class="admin-only rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition sm:text-sm">공유 코드 불러오기</button>
+            <button id="btn-reset-db" type="button" class="admin-only rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition sm:text-sm">처음 티어표로 복원</button>
           </div>
         </div>
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row">
           <input id="editor-search" type="text" placeholder="이름 검색" aria-label="이름 검색" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none sm:max-w-xs" />
-          <input id="new-player-name" type="text" placeholder="새 멤버 이름" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:max-w-xs" />
-          <button id="btn-add-player" type="button" class="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition">멤버 추가</button>
+          <input id="new-player-name" type="text" placeholder="새 멤버 이름" class="admin-only w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:max-w-xs" />
+          <button id="btn-add-player" type="button" class="admin-only shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition">멤버 추가</button>
         </div>
 
         <div class="relative mt-4 overflow-x-auto">
@@ -272,7 +274,7 @@
       <h3 class="text-base font-extrabold text-white">점수 수정</h3>
       <p id="score-modal-desc" class="mt-1 text-xs text-slate-300"></p>
       <input id="score-modal-input" type="number" step="0.5" min="0" max="10" class="mt-3 w-full rounded-xl border border-[#334375] bg-[#0b1020] px-3 py-2 text-center text-lg font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none" />
-      <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+      <label class="admin-only mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
         <input id="score-modal-save-db" type="checkbox" class="h-4 w-4 rounded accent-amber-400" />
         <span>티어표에도 저장</span>
       </label>
@@ -289,7 +291,7 @@
       <h3 class="text-base font-extrabold text-white">점수 없는 라인</h3>
       <p class="mt-1 text-xs text-slate-400">추정 점수입니다. 다르면 고치세요</p>
       <div id="missing-score-list" class="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1"></div>
-      <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+      <label class="admin-only mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
         <input id="missing-save-db" type="checkbox" checked class="h-4 w-4 rounded accent-amber-400" />
         <span>티어표에도 저장</span>
       </label>
@@ -368,14 +370,14 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224j"></script>
+  <script src="app.js?v=20261224k"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
   <script src="firebase-config.js?v=20261224e"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const syncBadge = document.getElementById('sync-status-badge');
     const setSyncBadge = (state, text) => {
@@ -415,7 +417,7 @@
         let isApplyingRemote = false;
 
         const pushPlayersToCloud = async (data) => {
-          if (!auth.currentUser || !Array.isArray(data)) return;
+          if (!canEdit || !auth.currentUser || !Array.isArray(data)) return;
           try {
             await setDoc(sharedDocRef, {
               players: JSON.stringify(data),
@@ -424,6 +426,11 @@
             });
           } catch (err) {
             console.error('Cloud sync write error:', err);
+            if (err.code === 'permission-denied') {
+              window.__setCanEdit(false);
+              showToast('수정 권한이 없습니다');
+              return;
+            }
             setSyncBadge('error', '저장 실패');
           }
         };
@@ -480,6 +487,42 @@
             setSyncBadge('error', '동기화 오류');
           }
         );
+
+        // 관리자 확인: 키가 맞는지는 서버 규칙만 안다. 맞으면 이 기기의 uid가 등록된다.
+        const ADMIN_KEY = 'lol_admin_key_v1';
+        const stored = () => { try { return localStorage.getItem(ADMIN_KEY); } catch (e) { return null; } };
+        const adminRef = doc(db, 'lol_admins', user.uid);
+        window.__checkAdmin = async () => {
+          const fromLink = window.__adminKeyFromLink;
+          window.__adminKeyFromLink = null;
+          const keys = [...new Set([fromLink, stored()])].filter(Boolean);
+          for (const key of keys) {
+            try {
+              await setDoc(adminRef, { key, at: Date.now() });
+              try { localStorage.setItem(ADMIN_KEY, key); } catch (e) {}
+              window.__setCanEdit(true);
+              if (fromLink) showToast(key === fromLink ? '관리자로 등록됨' : '링크가 만료되었습니다. 기존 권한은 유지됩니다');
+              return;
+            } catch (err) {
+              if (err.code !== 'permission-denied') { console.error('Admin check error:', err); return; }
+            }
+          }
+          try {
+            await getDoc(adminRef);
+            window.__setCanEdit(false);
+            if (keys.length) {
+              try { localStorage.removeItem(ADMIN_KEY); } catch (e) {}
+              showToast('관리자 링크가 만료되었습니다. 새 링크를 받으세요');
+            }
+          } catch (err) {
+            // 관리자 규칙을 게시하기 전에는 이 문서를 읽을 수 없다. 그동안은 예전처럼 모두 수정할 수 있다.
+            if (err.code === 'permission-denied') {
+              if (fromLink) { try { localStorage.setItem(ADMIN_KEY, fromLink); } catch (e) {} }
+              window.__setCanEdit(true);
+            }
+          }
+        };
+        window.__checkAdmin();
 
         // 오늘 서폿 기록 (날짜별 문서)
         const supportRef = (day) => doc(db, 'lol_support_log', day);
