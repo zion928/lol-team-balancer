@@ -425,7 +425,7 @@ function openScore(team, lane) {
 let tierDirty = false;
 function renderTier() {
   // 입력 중에는 다시 그리지 않고, 입력이 끝나면 그린다
-  if ($('tier').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) { tierDirty = true; return; }
+  if ($('tier-table').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) { tierDirty = true; return; }
   tierDirty = false;
   const q = normName($('find').value);
   const laneSelect = (p, key) => {
@@ -433,7 +433,7 @@ function renderTier() {
     const lane = LANES.find(l => auto[l] === key);
     return `<select data-act="lane" data-v="${p.id}:${key}" aria-label="${p.name} ${key === 'main' ? '주라인' : '부라인'}" class="${p[key] ? '' : 'auto'}"><option value="">자동${lane ? ` (${KO[lane]})` : ''}</option>${LANES.map(l => `<option value="${l}" ${p[key] === l ? 'selected' : ''}>${KO[l]}</option>`).join('')}</select>`;
   };
-  put($('tier'), `<thead><tr><th scope="col">이름</th>${LANES.map(l => `<th scope="col">${KO[l]}</th>`).join('')}<th scope="col">주라인</th><th scope="col">부라인</th></tr></thead><tbody>${
+  put($('tier-table'), `<thead><tr><th scope="col">이름</th>${LANES.map(l => `<th scope="col">${KO[l]}</th>`).join('')}<th scope="col">주라인</th><th scope="col">부라인</th></tr></thead><tbody>${
     players.filter(p => normName(p.name).includes(q)).map(p => {
       const top = Math.max(...LANES.map(l => hasScore(p.scores[l]) ? p.scores[l] : -1));
       return `<tr><th scope="row"><button type="button" data-act="member" data-v="${p.id}">${p.name}</button></th>${LANES.map(l => {
@@ -642,7 +642,7 @@ document.addEventListener('click', (e) => {
   else if (e.target === $('dialog')) closeDialog();
 });
 document.addEventListener('change', (e) => { if (e.target.dataset.act && isField(e.target)) run(e.target); });
-$('tier').addEventListener('focusout', () => setTimeout(() => { if (tierDirty) renderTier(); }));
+$('tier-table').addEventListener('focusout', () => setTimeout(() => { if (tierDirty) renderTier(); }));
 $('dialog').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) { e.preventDefault(); $('dialog').querySelector('.go').click(); }
 });
