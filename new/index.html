@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>내전 팀 짜기</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header>
+    <nav aria-label="진행 단계">
+      <a href="#roster" data-nav="roster">명단</a>
+      <a href="#support" data-nav="support">서폿</a>
+      <a href="#team" data-nav="team">팀</a>
+    </nav>
+    <span id="sync" role="status"></span>
+    <a href="#tier" data-nav="tier">티어표</a>
+  </header>
+
+  <main>
+    <section id="v-roster" class="pad" hidden>
+      <div class="head">
+        <h1><label for="names">명단 붙여넣기</label></h1>
+        <button type="button" class="link" data-act="clear">비우기</button>
+      </div>
+      <textarea id="names" rows="2" placeholder="@이름 @이름 @이름" spellcheck="false" autocomplete="off"></textarea>
+      <div id="entries" class="cols"></div>
+      <div class="add">
+        <label for="add" class="sr">이름 추가</label>
+        <input id="add" type="search" placeholder="이름 추가" autocomplete="off">
+        <div id="matches"></div>
+      </div>
+      <footer id="roster-foot"></footer>
+    </section>
+
+    <section id="v-support" hidden>
+      <h1 id="support-title" class="pad"></h1>
+      <div id="slots" aria-live="polite"></div>
+      <div id="volunteers" class="cols pad"></div>
+      <footer id="support-foot" class="pad"></footer>
+    </section>
+
+    <section id="v-team" hidden>
+      <div id="team-head" class="pad"></div>
+      <div id="board"></div>
+      <footer id="team-foot" class="pad"></footer>
+    </section>
+
+    <section id="v-tier" class="pad" hidden>
+      <div class="head">
+        <h1>티어표</h1>
+        <div class="tools">
+          <button type="button" class="link" data-act="share">공유, 복원</button>
+          <button type="button" class="link" data-act="new-member">멤버 추가</button>
+          <label for="find" class="sr">이름 검색</label>
+          <input id="find" type="search" placeholder="이름 검색" autocomplete="off">
+        </div>
+      </div>
+      <div class="scroll"><table id="tier"></table></div>
+    </section>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+
+  <script src="core.js?v=1"></script>
+  <script src="ui.js?v=1"></script>
+  <script src="../firebase-config.js?v=20261224e"></script>
+  <script type="module" src="sync.js?v=1"></script>
+</body>
+</html>

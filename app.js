@@ -49,7 +49,10 @@
           const n = Number(v);
           scores[l] = (v === null || v === undefined || v === '' || !Number.isFinite(n)) ? null : Math.max(0, Math.min(10, n));
         });
-        return { id: String(p.id ?? '').replace(/[^\w-]/g, '') || `p_${idx}`, name: cleanName(p.name), scores };
+        const out = { id: String(p.id ?? '').replace(/[^\w-]/g, '') || `p_${idx}`, name: cleanName(p.name), scores };
+        if (LANES.includes(p.main)) out.main = p.main;
+        if (LANES.includes(p.sub) && p.sub !== p.main) out.sub = p.sub;
+        return out;
       });
     }
 
@@ -245,7 +248,8 @@
         LANES.map(l => {
           const v = p.scores && p.scores[l];
           return (v === null || v === undefined || Number.isNaN(Number(v))) ? null : Number(v);
-        })
+        }),
+        ...(p.main || p.sub ? [[p.main || null, p.sub || null]] : [])
       ]);
       const jsonStr = JSON.stringify(compact);
       const bytes = new TextEncoder().encode(jsonStr);
@@ -271,7 +275,7 @@
         const compact = JSON.parse(jsonStr);
         if (!Array.isArray(compact) || compact.length === 0) throw new Error('Invalid compact code');
         return compact.map((item, idx) => {
-          const [id, name, arr] = item;
+          const [id, name, arr, lanes] = item;
           const scores = {};
           LANES.forEach((l, i) => {
             const v = Array.isArray(arr) ? arr[i] : null;
@@ -280,7 +284,8 @@
           return {
             id: id || `p_${Date.now()}_${idx}`,
             name: String(name || ''),
-            scores
+            scores,
+            ...(Array.isArray(lanes) ? { main: lanes[0], sub: lanes[1] } : {})
           };
         });
       }
