@@ -71,7 +71,24 @@
     let sessionScoreOverrides = {}; // { `${playerId}:${lane}`: number }
     let currentMatchups = []; // Array of { blue: [...], red: [...], diff: number }
     let activeMatchupIdx = 0;
-    let swapPick = null; // { team: 'blue'|'red', lane: 'TOP' }
+    let swapPick = null; // { team: 'blue'|'red'|'A'~'D', lane: 'TOP' }
+
+    // 10명이면 블루·레드 2팀, 20명이면 A~D 4팀
+    const MAX_PLAYERS = 20;
+    const teamCount = () => selectedIds.size > 10 ? 4 : 2;
+    const isFullRoster = (n) => n === 10 || n === 20;
+    const FOUR_TEAMS = ['A', 'B', 'C', 'D'];
+    const isFourTeam = (m) => !!(m && m.A);
+    const teamKeysOf = (m) => isFourTeam(m) ? FOUR_TEAMS : ['blue', 'red'];
+    const sumScore = (rows) => Math.round(rows.reduce((s, x) => s + x.score, 0) * 10) / 10;
+    const TEAM_STYLE = {
+      blue: { title: 'BLUE TEAM', icon: '🔵', color: 'text-sky-400', border: 'border-sky-500/30', dot: 'bg-sky-400' },
+      red: { title: 'RED TEAM', icon: '🔴', color: 'text-rose-400', border: 'border-rose-500/30', dot: 'bg-rose-400' },
+      A: { title: 'A팀', color: 'text-amber-300', border: 'border-amber-500/30', dot: 'bg-amber-300' },
+      B: { title: 'B팀', color: 'text-emerald-300', border: 'border-emerald-500/30', dot: 'bg-emerald-300' },
+      C: { title: 'C팀', color: 'text-sky-300', border: 'border-sky-500/30', dot: 'bg-sky-300' },
+      D: { title: 'D팀', color: 'text-fuchsia-300', border: 'border-fuchsia-500/30', dot: 'bg-fuchsia-300' }
+    };
     let hasEditedSinceBalance = false;
 
     // ===== 라인 선호 (주/부/가능/비선호) =====
@@ -438,8 +455,8 @@
             selectedIds.delete(id);
             delete lockedLanes[id];
           } else {
-            if (selectedIds.size >= 10) {
-              showToast('최대 10명까지 선택할 수 있습니다.');
+            if (selectedIds.size >= MAX_PLAYERS) {
+              showToast(`최대 ${MAX_PLAYERS}명(4팀)까지 선택할 수 있습니다.`);
               return;
             }
             selectedIds.add(id);
@@ -462,8 +479,13 @@
 
     function updateSelectionUI() {
       const count = selectedIds.size;
-      document.getElementById('selected-count-badge').textContent = `${count} / 10명`;
+      document.getElementById('selected-count-badge').textContent = `${count} / ${teamCount() * 5}명`;
       document.getElementById('selected-count-inline').textContent = `${count}`;
+      document.getElementById('selected-count-max').textContent = `${teamCount() * 5}`;
+      const sizeHint = document.getElementById('size-hint');
+      sizeHint.classList.toggle('hidden', count <= 10);
+      sizeHint.textContent = count === 20 ? '20명: A·B·C·D 4팀으로 짜요. 코인토스는 없어요.'
+        : `4팀은 ${20 - count}명이 더 필요해요. 2팀으로 하려면 ${count - 10}명을 빼 주세요.`;
       renderPool();
 
       const chipsEl = document.getElementById('selected-chips');
@@ -540,12 +562,12 @@
         });
       });
       document.getElementById('pref-legend').classList.toggle('hidden', count === 0);
-      document.getElementById('btn-draw-support').disabled = count !== 10 || mode === 'fixed';
+      document.getElementById('btn-draw-support').disabled = !isFullRoster(count) || mode === 'fixed';
 
       // Warnings
-      const overflowLanes = LANES.filter(l => laneCounts[l] > 2);
+      const overflowLanes = LANES.filter(l => laneCounts[l] > teamCount());
       if (overflowLanes.length > 0) {
-        warnEl.textContent = `경고: ${overflowLanes.join(', ')} 라인에 2명 초과 고정되었습니다. (라인당 최대 2명)`;
+        warnEl.textContent = `경고: ${overflowLanes.join(', ')} 라인에 ${teamCount()}명 초과 고정되었습니다. (라인당 최대 ${teamCount()}명)`;
         warnEl.classList.remove('hidden');
       } else {
         warnEl.classList.add('hidden');
@@ -555,15 +577,15 @@
         hintEl.textContent = `원하는 멤버만 고정하세요 (${lockedCount}명 고정 · 나머지 자동)`;
         resetLocksBtn.classList.toggle('hidden', lockedCount === 0);
       } else if (mode === 'fixed') {
-        hintEl.textContent = `모든 멤버의 라인을 지정하세요 (${lockedCount}/10명 지정)`;
+        hintEl.textContent = `모든 멤버의 라인을 지정하세요 (${lockedCount}/${teamCount() * 5}명 지정)`;
         resetLocksBtn.classList.toggle('hidden', lockedCount === 0);
       } else {
         hintEl.textContent = '';
         resetLocksBtn.classList.add('hidden');
       }
 
-      const fixedInvalid = mode === 'fixed' && (lockedCount !== 10 || LANES.some(l => laneCounts[l] !== 2));
-      balanceBtn.disabled = count !== 10 || overflowLanes.length > 0 || fixedInvalid;
+      const fixedInvalid = mode === 'fixed' && (lockedCount !== count || LANES.some(l => laneCounts[l] !== teamCount()));
+      balanceBtn.disabled = !isFullRoster(count) || overflowLanes.length > 0 || fixedInvalid;
       saveSession();
     }
 
@@ -633,9 +655,11 @@
       const total = new Set(ids).size + roster.filter(r => r.id === 'guest').length;
       const msg = open ? `${open}명을 골라 주세요.`
         : dup.length ? `${getPlayerById(dup[0]).name}님이 두 번 들어갔어요.`
-        : total > 10 ? `${total}명이에요. 10명까지만 선택할 수 있으니 ${total - 10}명을 제외해 주세요.`
+        : total > 20 ? `${total}명이에요. 4팀은 20명까지라 ${total - 20}명을 제외해 주세요.`
+        : total === 20 ? '20명이에요. A·B·C·D 4팀으로 짤 수 있어요.'
+        : total > 10 ? `${total}명이에요. 4팀은 ${20 - total}명이 더 필요하고, 2팀이면 ${total - 10}명을 제외해 주세요.`
         : total < 10 ? `${total}명이에요. ${10 - total}명이 더 필요해요.` : '10명이 모두 모였어요.';
-      return { ok: !open && !dup.length && total > 0 && total <= 10, msg };
+      return { ok: !open && !dup.length && total > 0 && total <= MAX_PLAYERS, msg };
     }
     function renderRoster() {
       const everyone = allPlayers();
@@ -723,7 +747,7 @@
         players.push(newP);
         savePlayers();
       }
-      if (selectedIds.size < 10) selectedIds.add(newP.id);
+      if (selectedIds.size < MAX_PLAYERS) selectedIds.add(newP.id);
       document.getElementById('guest-permanent').checked = false;
       document.getElementById('guest-name').value = '';
       LANES.forEach(l => document.getElementById(`guest-${l}`).value = '');
@@ -890,10 +914,76 @@
       });
     }
 
+    // 20명 → 4팀. 경우의 수가 너무 많아 자리 바꾸기를 반복하며 좋은 조합을 찾는다(담금질 기법).
+    // 기준은 2팀과 같고, 총점·라인 차이는 네 팀 중 가장 높은 값과 낮은 값으로 잰다.
+    function findFourTeams(selectedList, limit = 4) {
+      const T = 4, nL = LANES.length, n = T * nL;
+      const eff = selectedList.map(p => LANES.map(l => getEffectiveScore(p, l)));
+      const level = selectedList.map(p => LANES.map(l => getLaneLevel(p, l)));
+      const lockOf = selectedList.map(p => (mode !== 'free' && lockedLanes[p.id]) ? LANES.indexOf(lockedLanes[p.id]) : -1);
+      const steps = (over) => Math.ceil(Math.max(0, over) / 0.5 - 1e-9);
+      const S = eff.map(r => r.map(x => x.score));
+      const base = level.map((r, i) => r.map((lv, k) => LEVEL_COST[lv] ** 2 + (lv === 'avoid' ? 60 : 0) + (eff[i][k].isEstimated ? 0.2 : 0)));
+      const costOf = (seat) => { // seat[팀 * 5 + 라인] = 선수 번호
+        let cost = 0, hiT = -1, loT = 1e9;
+        for (let t = 0; t < T; t++) {
+          let sum = 0;
+          for (let k = 0; k < nL; k++) { const i = seat[t * nL + k]; sum += S[i][k]; cost += base[i][k]; }
+          if (sum > hiT) hiT = sum;
+          if (sum < loT) loT = sum;
+        }
+        for (let k = 0; k < nL; k++) {
+          let hi = -1, lo = 99;
+          for (let t = 0; t < T; t++) { const v = S[seat[t * nL + k]][k]; if (v > hi) hi = v; if (v < lo) lo = v; }
+          cost += 30 * steps(hi - lo - LANE_LIMIT) + 0.05 * (hi - lo);
+        }
+        return cost + 200 * steps(hiT - loT - TOTAL_LIMIT) + 0.05 * (hiT - loT);
+      };
+      const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+      const start = () => {
+        const seat = Array(n).fill(-1);
+        const free = [];
+        shuffle([...Array(n).keys()]).forEach(i => {
+          if (lockOf[i] === -1) { free.push(i); return; }
+          for (let t = 0; t < T; t++) if (seat[t * nL + lockOf[i]] === -1) { seat[t * nL + lockOf[i]] = i; return; }
+        });
+        return seat.map(v => v === -1 ? free.pop() : v);
+      };
+      const results = new Map();
+      const ROUNDS = 40000;
+      for (let run = 0; run < 10; run++) {
+        const seat = start();
+        let cost = costOf(seat), best = cost, bestSeat = seat.slice();
+        for (let r = 0; r < ROUNDS; r++) {
+          const x = Math.floor(Math.random() * n), y = Math.floor(Math.random() * n);
+          const px = seat[x], py = seat[y];
+          if (x === y || (lockOf[px] !== -1 && lockOf[px] !== y % nL) || (lockOf[py] !== -1 && lockOf[py] !== x % nL)) continue;
+          seat[x] = py; seat[y] = px;
+          const next = costOf(seat);
+          const heat = 12 * (1 - r / ROUNDS) ** 2 + 0.02;
+          if (next <= cost || Math.random() < Math.exp((cost - next) / heat)) {
+            cost = next;
+            if (cost < best - 1e-9) { best = cost; bestSeat = seat.slice(); }
+          } else { seat[x] = px; seat[y] = py; }
+        }
+        const teams = shuffle(Array.from({ length: T }, (_, t) => bestSeat.slice(t * nL, t * nL + nL)));
+        results.set(teams.map(t => t.join()).sort().join('|'), { best, teams }); // 팀 이름만 다른 조합은 하나로
+      }
+      return [...results.values()].sort((x, y) => x.best - y.best).slice(0, limit).map(({ teams }) => {
+        const m = { diff: 0 };
+        FOUR_TEAMS.forEach((key, t) => {
+          m[key] = teams[t].map((i, k) => ({ id: selectedList[i].id, name: selectedList[i].name, lane: LANES[k], score: eff[i][k].score, isEstimated: eff[i][k].isEstimated }));
+        });
+        const totals = FOUR_TEAMS.map(key => sumScore(m[key]));
+        m.diff = Math.round((Math.max(...totals) - Math.min(...totals)) * 10) / 10;
+        return m;
+      });
+    }
+
     function runBalancing() {
       const selectedList = Array.from(selectedIds).map(id => getPlayerById(id)).filter(Boolean);
-      if (selectedList.length !== 10) return;
-      const found = findBestMatchups(selectedList);
+      if (!isFullRoster(selectedList.length)) return;
+      const found = selectedList.length === 20 ? findFourTeams(selectedList) : findBestMatchups(selectedList);
       if (!found.length) { showToast('가능한 조합이 없습니다. 고정한 라인을 확인해 주세요.'); return; }
       currentMatchups = found;
       activeMatchupIdx = 0;
@@ -986,14 +1076,14 @@
     document.getElementById('btn-draw-support').addEventListener('click', () => {
       rollDay();
       // 이미 SUP으로 고정된 사람은 자원자. 지난 슬롯 당첨자는 다시 후보로 돌린다.
-      const vol = mode === 'free' ? [] : selectedPlayers().filter(p => lockedLanes[p.id] === 'SUP' && !drawnIds.has(p.id)).slice(0, 2);
+      const vol = mode === 'free' ? [] : selectedPlayers().filter(p => lockedLanes[p.id] === 'SUP' && !drawnIds.has(p.id)).slice(0, teamCount());
       draw = { volunteers: new Set(vol.map(p => p.id)), ignoreExempt: false, winners: [], phase: 'ready', asking: false };
       renderDraw();
       toggleModal('draw-modal', true);
     });
 
     function renderDraw() {
-      const need = 2 - draw.volunteers.size;
+      const need = teamCount() - draw.volunteers.size;
       const pool = drawPool();
       const short = pool.length < need;
       const ready = draw.phase === 'ready';
@@ -1008,7 +1098,7 @@
       document.querySelectorAll('[data-vol-id]').forEach(btn => btn.addEventListener('click', () => {
         const id = btn.dataset.volId;
         if (draw.volunteers.has(id)) draw.volunteers.delete(id);
-        else if (draw.volunteers.size >= 2) { showToast('서폿은 2명까지입니다.'); return; }
+        else if (draw.volunteers.size >= teamCount()) { showToast(`서폿은 ${teamCount()}명까지입니다.`); return; }
         else draw.volunteers.add(id);
         renderDraw();
       }));
@@ -1022,7 +1112,7 @@
         draw.phase === 'done' ? `당첨: ${draw.winners.map(p => p.name).join(', ')}`
         : draw.phase === 'spin' ? '두구두구...'
         : draw.asking ? `${mains.map(p => p.name).join(', ')}님은 주라인이 서폿이에요. 자원하면 이름을 눌러 주세요.`
-        : need === 0 ? '자원자 2명으로 서폿이 다 찼어요.'
+        : need === 0 ? `자원자 ${teamCount()}명으로 서폿이 다 찼어요.`
         : short ? `후보가 ${pool.length}명이라 ${need}명을 뽑을 수 없어요. 오늘 면제를 이번만 풀고 뽑을까요?`
         : `후보 ${pool.length}명 중 ${need}명을 뽑아요. 확률은 모두 같아요.`;
       const main = document.getElementById('draw-main');
@@ -1032,7 +1122,7 @@
     }
 
     function spinReels() {
-      const need = 2 - draw.volunteers.size;
+      const need = teamCount() - draw.volunteers.size;
       const pool = drawPool();
       const bag = [...pool];
       draw.winners = Array.from({ length: need }, () => bag.splice(randomInt(bag.length), 1)[0]);
@@ -1044,7 +1134,7 @@
       document.querySelectorAll('[data-reel]').forEach((reel, r) => {
         const names = Array.from({ length: 28 + r * 10 }, () => pool[randomInt(pool.length)].name).concat(draw.winners[r].name);
         reel.innerHTML = names.map(nm => `<div class="flex h-16 items-center justify-center px-2 text-xl font-black text-amber-300"><span class="truncate">${nm}</span></div>`).join('');
-        const ms = calm ? 200 : 2600 + r * 1100;
+        const ms = calm ? 200 : 2600 + r * (need > 2 ? 700 : 1100);
         last = Math.max(last, ms);
         reel.style.transition = 'none';
         reel.style.transform = 'translateY(0)';
@@ -1057,7 +1147,7 @@
 
     document.getElementById('draw-cancel').addEventListener('click', () => toggleModal('draw-modal', false));
     document.getElementById('draw-main').addEventListener('click', () => {
-      const need = 2 - draw.volunteers.size;
+      const need = teamCount() - draw.volunteers.size;
       if (draw.phase === 'ready' && need > 0) {
         if (drawPool().length < need) { draw.ignoreExempt = true; renderDraw(); return; }
         if (!draw.asking && drawPool().some(p => getPrefs(p).SUP === 'main')) { draw.asking = true; renderDraw(); return; }
@@ -1082,7 +1172,7 @@
       if (batchConfirmed) { openToss(); return; }
       rollDay();
       const m = currentMatchups[activeMatchupIdx];
-      const sups = [m.blue, m.red].map(t => t.find(x => x.lane === 'SUP'));
+      const sups = teamKeysOf(m).map(k => m[k].find(x => x.lane === 'SUP'));
       const changes = {};
       sups.forEach(s => {
         const before = supportLog[s.id];
@@ -1106,7 +1196,7 @@
     // 결과를 조합에 붙여 두므로 창을 닫았다 열어도 다시 던질 수 없다.
     function openToss() {
       const m = confirmedMatchup;
-      if (!m || (m.toss && m.toss.phase === 'done')) return;
+      if (!m || isFourTeam(m) || (m.toss && m.toss.phase === 'done')) return; // 4팀은 코인토스 없음
       if (!m.toss) {
         m.toss = { phase: 'ready' };
         const coin = document.getElementById('toss-coin');
@@ -1192,7 +1282,7 @@
         banner.classList.add('hidden');
         board.innerHTML = `
           <div class="col-span-full rounded-2xl border border-dashed border-[#2a3865] bg-[#0e152b]/60 p-10 text-center">
-            <p class="text-sm font-bold text-slate-300">왼쪽에서 10명을 선택하고 <span class="text-amber-300">최적 밸런스 조합 찾기</span>를 눌러주세요.</p>
+            <p class="text-sm font-bold text-slate-300">10명(2팀) 또는 20명(4팀)을 선택하고 <span class="text-amber-300">최적 밸런스 조합 찾기</span>를 눌러주세요.</p>
             <p class="mt-1 text-xs text-slate-500">포지션 자유 · 일부 고정(혼합) · 포지션 지정 모드를 모두 지원합니다.</p>
           </div>
         `;
@@ -1216,23 +1306,24 @@
 
       const m = currentMatchups[activeMatchupIdx];
       queueMicrotask(saveSession);
-      m.blueTotal = Math.round(m.blue.reduce((s, x) => s + x.score, 0) * 10) / 10;
-      m.redTotal = Math.round(m.red.reduce((s, x) => s + x.score, 0) * 10) / 10;
-      m.diff = Math.round(Math.abs(m.blueTotal - m.redTotal) * 10) / 10;
+      const keys = teamKeysOf(m);
+      const totals = keys.map(k => sumScore(m[k]));
+      m.diff = Math.round((Math.max(...totals) - Math.min(...totals)) * 10) / 10;
 
       banner.classList.remove('hidden');
       banner.classList.add('flex');
       document.getElementById('diff-badge').textContent = `±${m.diff.toFixed(1)} ${m.diff <= 0.5 ? '황금 밸런스' : m.diff <= 1.5 ? '양호' : '조정 권장'}`;
-      document.getElementById('banner-blue-total').textContent = m.blueTotal.toFixed(1);
-      document.getElementById('banner-red-total').textContent = m.redTotal.toFixed(1);
+      document.getElementById('banner-totals').innerHTML = keys.map((k, i) =>
+        `<span class="${TEAM_STYLE[k].color}">${isFourTeam(m) ? k : k === 'blue' ? '블루' : '레드'} ${totals[i].toFixed(1)}</span>`
+      ).join(isFourTeam(m) ? '' : '<span class="text-slate-500">VS</span>');
       rebalBtn.classList.toggle('hidden', !hasEditedSinceBalance);
       const levelOf = (r) => { const p = getPlayerById(r.id); return p ? getLaneLevel(p, r.lane) : 'ok'; };
-      const avoided = [...m.blue, ...m.red].filter(r => levelOf(r) === 'avoid' && !(r.lane === 'SUP' && (batchConfirmed || drawnIds.has(r.id))));
+      const avoided = keys.flatMap(k => m[k]).filter(r => levelOf(r) === 'avoid' && !(r.lane === 'SUP' && (batchConfirmed || drawnIds.has(r.id))));
       const avoidNote = document.getElementById('avoid-note');
       avoidNote.classList.toggle('hidden', avoided.length === 0);
       avoidNote.textContent = `비선호 배정 ${avoided.length}명: ${avoided.map(r => `${r.name}(${r.lane})`).join(', ')}`;
       const confirmBtn = document.getElementById('btn-confirm-matchup');
-      const tossDone = !!(confirmedMatchup && confirmedMatchup.toss && confirmedMatchup.toss.phase === 'done');
+      const tossDone = isFourTeam(confirmedMatchup) || !!(confirmedMatchup && confirmedMatchup.toss && confirmedMatchup.toss.phase === 'done');
       const isConfirmed = m === confirmedMatchup;
       confirmBtn.disabled = batchConfirmed && (tossDone || !isConfirmed);
       confirmBtn.textContent = !batchConfirmed ? '이 조합으로 확정'
@@ -1243,7 +1334,7 @@
         <div class="rounded-2xl border ${borderClass} bg-[#0e152b] p-4 shadow-xl">
           <div class="flex items-center justify-between border-b border-[#1f2b50] pb-3">
             <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full ${teamKey === 'blue' ? 'bg-sky-400' : 'bg-rose-400'}"></span>
+              <span class="h-2.5 w-2.5 rounded-full ${TEAM_STYLE[teamKey].dot}"></span>
               <h3 class="text-sm font-black tracking-wide ${colorClass}">${title}</h3>
               ${m.toss && m.toss.phase === 'done' && m.toss.winnerSide === teamKey ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">코인토스 승</span>' : ''}
             </div>
@@ -1275,8 +1366,7 @@
       `;
 
       board.innerHTML =
-        renderTeamCard('blue', 'BLUE TEAM', 'text-sky-400', 'border-sky-500/30', m.blueTotal, m.blue) +
-        renderTeamCard('red', 'RED TEAM', 'text-rose-400', 'border-rose-500/30', m.redTotal, m.red);
+        keys.map((k, i) => renderTeamCard(k, TEAM_STYLE[k].title, TEAM_STYLE[k].color, TEAM_STYLE[k].border, totals[i], m[k])).join('');
 
       // Score Edit Modal Trigger
       board.querySelectorAll('[data-edit-score-team]').forEach(btn => {
@@ -1453,18 +1543,15 @@
     function buildDiscordMatchText() {
       if (!currentMatchups.length) return '아직 생성된 팀 밸런스 결과가 없습니다.';
       const m = currentMatchups[activeMatchupIdx];
-      const lines = [
-        '```',
-        `🏆 롤 내전 5대5 매칭 결과 (차이 ±${m.diff.toFixed(1)})`,
-        '----------------------------------------',
-        `🔵 BLUE TEAM (총점 ${m.blueTotal.toFixed(1)})`,
-        ...m.blue.map(r => `  ${r.lane} │ ${r.name} (${r.score.toFixed(1)})`),
-        '----------------------------------------',
-        `🔴 RED TEAM (총점 ${m.redTotal.toFixed(1)})`,
-        ...m.red.map(r => `  ${r.lane} │ ${r.name} (${r.score.toFixed(1)})`),
-        ...(m.toss && m.toss.phase === 'done' ? ['----------------------------------------', `🪙 코인토스 승: ${m.toss.winnerSide === 'blue' ? 'BLUE' : 'RED'} TEAM (진영 선택)`] : []),
-        '```'
-      ];
+      const bar = '----------------------------------------';
+      const lines = ['```', `🏆 롤 내전 ${isFourTeam(m) ? '4팀 편성' : '5대5 매칭'} 결과 (차이 ±${m.diff.toFixed(1)})`];
+      teamKeysOf(m).forEach(k => {
+        const { title, icon } = TEAM_STYLE[k];
+        lines.push(bar, `${isFourTeam(m) ? '' : icon + ' '}${title} (총점 ${sumScore(m[k]).toFixed(1)})`,
+          ...m[k].map(r => `  ${r.lane} │ ${r.name} (${r.score.toFixed(1)})`));
+      });
+      if (m.toss && m.toss.phase === 'done') lines.push(bar, `🪙 코인토스 승: ${TEAM_STYLE[m.toss.winnerSide].title} (진영 선택)`);
+      lines.push('```');
       return lines.join('\n');
     }
 
