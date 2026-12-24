@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>롤 내전 5대5 팀 밸런서 (꼬마딩구리)</title>
+  <title>롤 내전 팀 밸런서</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontSize: { xs: ['14px', '20px'], sm: ['16px', '24px'], base: ['18px', '26px'] } } } };</script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     body {
@@ -18,6 +19,11 @@
     .coin { position: relative; width: 112px; height: 112px; transform-style: preserve-3d; }
     .coin-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 5px solid rgba(255,255,255,.35); font-size: 44px; font-weight: 900; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
     .coin-back { transform: rotateY(180deg); }
+    button:focus-visible, select:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+    .no-spin { appearance: textfield; -moz-appearance: textfield; }
+    .no-spin::-webkit-inner-spin-button, .no-spin::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    body { word-break: keep-all; }
+    @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
     /* Custom scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0f162b; }
@@ -27,32 +33,31 @@
 </head>
 <body class="min-h-screen bg-[#0b1020] text-slate-100">
   <!-- Header -->
-  <header class="sticky top-0 z-30 border-b border-[#1d2747] bg-[#0d1428]/90 backdrop-blur-md">
+  <header class="z-30 border-b sm:sticky sm:top-0 border-[#1d2747] bg-[#0d1428]/90 backdrop-blur-md">
     <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/20">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-slate-950">
           <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14 2 9.27l7.1-1.01L12 2z"/>
           </svg>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base font-extrabold tracking-tight text-white sm:text-lg">롤 내전 5대5 팀 밸런서</h1>
-            <span class="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">0~10점 체계</span>
-            <span id="sync-status-badge" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+            <h1 class="whitespace-nowrap text-base font-extrabold tracking-tight text-white sm:text-lg">롤 내전 팀 밸런서</h1>
+            <span id="sync-status-badge" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 whitespace-nowrap px-2.5 py-0.5 text-[12px] font-bold text-amber-300">
               <span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-              동기화 연결 중...
+              연결 중
             </span>
           </div>
-          <p class="text-[11px] text-slate-400">운영: 꼬마딩구리 · 0.5 단위 정밀 환산 티어표 기반</p>
+          <p class="text-[13px] text-slate-400">운영: 꼬마딩구리</p>
         </div>
       </div>
 
       <!-- Navigation Tabs -->
-      <nav class="flex rounded-xl border border-[#232f55] bg-[#121930] p-1">
-        <button data-tab="balancer" class="tab-btn rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition sm:text-sm">5대5 팀 밸런스</button>
-        <button data-tab="editor" class="tab-btn rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">티어표 관리</button>
-        <button data-tab="discord" class="tab-btn rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">디스코드 출력</button>
+      <nav class="flex shrink-0 rounded-xl border border-[#232f55] bg-[#121930] p-1">
+        <button data-tab="balancer" class="tab-btn min-h-[40px] flex-1 whitespace-nowrap rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition sm:text-sm">팀 밸런스</button>
+        <button data-tab="editor" class="tab-btn min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">티어표 관리</button>
+        <button data-tab="discord" class="tab-btn min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm">디스코드 출력</button>
       </nav>
     </div>
   </header>
@@ -66,36 +71,36 @@
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-sm font-extrabold text-white">참가자 선택</h2>
-              <p class="text-[11px] text-slate-400">10명(2팀)이나 20명(4팀)을 고르세요. @이름 명단을 붙여넣어도 돼요.</p>
+              <p class="text-[13px] text-slate-400">10명은 2팀, 20명은 4팀</p>
             </div>
             <span id="selected-count-badge" class="shrink-0 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">0 / 10명</span>
           </div>
 
-          <div class="mt-3 flex gap-2">
-            <input id="player-search" type="text" placeholder="이름 검색 / 디스코드 명단 붙여넣기" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
-            <button id="btn-random-10" type="button" class="shrink-0 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">랜덤 10</button>
-            <button id="btn-clear-selection" type="button" class="shrink-0 rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-300 hover:bg-[#22305a] transition">비우기</button>
+          <div class="mt-3 flex flex-wrap gap-2 sm:flex-nowrap">
+            <input id="player-search" type="text" placeholder="이름 검색, 명단 붙여넣기" aria-label="이름 검색, 디스코드 명단 붙여넣기" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+            <button id="btn-random-10" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">랜덤 10</button>
+            <button id="btn-clear-selection" type="button" class="flex-1 shrink-0 whitespace-nowrap sm:flex-none rounded-xl border border-[#2a3865] bg-[#182242] px-3 py-2 text-xs font-bold text-slate-300 hover:bg-[#22305a] transition">비우기</button>
           </div>
 
-          <div id="player-pool-list" class="mt-3 max-h-[380px] space-y-1.5 overflow-y-auto pr-1"></div>
+          <div id="player-pool-list" class="mt-3 max-h-[440px] lg:max-h-[560px] space-y-1.5 overflow-y-auto pr-1"></div>
 
           <!-- Quick Guest Add -->
           <details class="mt-4 rounded-xl border border-[#232f55] bg-[#0d1428] p-3">
-            <summary class="cursor-pointer text-xs font-bold text-amber-300 select-none">+ 용병 / 게스트 즉시 추가</summary>
+            <summary class="-m-3 cursor-pointer p-3 text-xs font-bold text-amber-300 select-none">용병 추가</summary>
             <div class="mt-3 space-y-2">
-              <input id="guest-name" type="text" placeholder="닉네임/이름" class="w-full rounded-lg border border-[#2a3865] bg-[#121930] px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+              <input id="guest-name" type="text" placeholder="용병 이름" aria-label="용병 이름" class="w-full rounded-lg border border-[#2a3865] bg-[#121930] px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none" />
               <div class="grid grid-cols-5 gap-1.5">
-                <input id="guest-TOP" type="number" step="0.5" min="0" max="10" placeholder="TOP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
-                <input id="guest-JGL" type="number" step="0.5" min="0" max="10" placeholder="JGL" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
-                <input id="guest-MID" type="number" step="0.5" min="0" max="10" placeholder="MID" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
-                <input id="guest-ADC" type="number" step="0.5" min="0" max="10" placeholder="ADC" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
-                <input id="guest-SUP" type="number" step="0.5" min="0" max="10" placeholder="SUP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-2 py-1 text-center text-[11px] text-white" />
+                <input id="guest-TOP" type="number" step="0.5" min="0" max="10" placeholder="TOP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
+                <input id="guest-JGL" type="number" step="0.5" min="0" max="10" placeholder="JGL" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
+                <input id="guest-MID" type="number" step="0.5" min="0" max="10" placeholder="MID" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
+                <input id="guest-ADC" type="number" step="0.5" min="0" max="10" placeholder="ADC" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
+                <input id="guest-SUP" type="number" step="0.5" min="0" max="10" placeholder="SUP" class="rounded-lg border border-[#2a3865] bg-[#121930] px-1 py-2 text-center text-[13px] text-white" />
               </div>
-              <label class="flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-slate-300">
                 <input id="guest-permanent" type="checkbox" class="h-3.5 w-3.5 rounded accent-amber-400" />
-                <span>공용 티어표에도 등록 (끄면 오늘만)</span>
+                <span>티어표에도 등록</span>
               </label>
-              <button id="btn-add-guest" type="button" class="w-full rounded-lg bg-amber-400 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">추가 후 바로 선택</button>
+              <button id="btn-add-guest" type="button" class="w-full rounded-lg bg-amber-400 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">추가</button>
             </div>
           </details>
         </div>
@@ -107,19 +112,19 @@
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <!-- Mode Switch -->
             <div class="inline-flex flex-wrap gap-1.5 rounded-xl border border-[#232f55] bg-[#0b1020] p-1">
-              <button data-mode="free" class="mode-btn rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition">포지션 자유 (전체 자동)</button>
-              <button data-mode="hybrid" class="mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">일부 고정 (혼합)</button>
-              <button data-mode="fixed" class="mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">포지션 지정 (전체 고정)</button>
+              <button data-mode="free" class="mode-btn min-h-[36px] rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition">포지션 자유</button>
+              <button data-mode="hybrid" class="mode-btn min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">일부 고정</button>
+              <button data-mode="fixed" class="mode-btn min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition">전체 지정</button>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-balance" type="button" class="rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-40 transition sm:text-sm">
-                최적 밸런스 조합 찾기
+              <button id="btn-balance" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-40 transition sm:text-sm">
+                팀 짜기
               </button>
               <button id="btn-draw-support" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 transition sm:text-sm">
                 서폿 뽑기
               </button>
-              <button id="btn-copy-matchup" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition sm:text-sm">
+              <button id="btn-copy-matchup" type="button" disabled class="disabled:opacity-40 rounded-xl border border-[#2a3865] bg-[#182242] px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition sm:text-sm">
                 디스코드 복사
               </button>
             </div>
@@ -130,34 +135,34 @@
             <div class="flex items-center justify-between text-xs">
               <span class="font-bold text-slate-300">선택된 멤버 (<span id="selected-count-inline">0</span>/<span id="selected-count-max">10</span>)</span>
               <div class="flex items-center gap-2">
-                <span id="lock-hint-text" class="text-[11px] font-semibold text-amber-300"></span>
-                <button id="btn-reset-locks" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:text-white transition">고정 초기화</button>
+                <span id="lock-hint-text" class="text-[13px] font-semibold text-amber-300"></span>
+                <button id="btn-reset-locks" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[13px] font-bold text-slate-300 hover:text-white transition">고정 초기화</button>
               </div>
             </div>
             <div id="lane-conflict-warning" class="mt-2 hidden rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300"></div>
  <p id="size-hint" class="mt-2 hidden rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-300"></p>
-            <p id="pref-legend" class="mt-2 hidden text-[11px] text-slate-400">라인을 눌러 선호를 바꿀 수 있어요: <span class="font-bold text-amber-300">주라인</span> · <span class="font-bold text-sky-300">부라인</span> · 가능 · <span class="font-bold text-rose-300 line-through">비선호</span></p>
+            <p id="pref-legend" class="mt-2 hidden text-[13px] text-slate-400">라인을 누르면 선호 변경. <span class="font-bold text-amber-300">주라인</span> <span class="font-bold text-sky-300">부라인</span> 가능 <span class="font-bold text-rose-300 line-through">비선호</span></p>
             <div id="selected-chips" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
         </div>
 
         <!-- Candidate Selector -->
-        <div id="candidate-bar" class="scroll-mt-44 sm:scroll-mt-24 hidden flex-wrap items-center gap-2 px-1">
-          <span class="text-xs font-bold text-slate-400">추천 조합:</span>
+        <div id="candidate-bar" class="scroll-mt-4 sm:scroll-mt-24 hidden flex-wrap items-center gap-2 px-1">
+          <span class="text-xs font-bold text-slate-400">추천 조합</span>
           <div id="candidate-buttons" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Balance Summary Banner -->
         <div id="balance-summary-banner" class="hidden flex-col gap-2 rounded-2xl border border-[#232f55] bg-[#11182f] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex flex-wrap items-center gap-2.5">
-            <span id="diff-badge" class="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300">±0.0 밸런스</span>
-            <span class="text-xs text-slate-300">플레이어 카드를 클릭해 <b>수동 스왑</b> · 점수 배지를 클릭해 <b>점수 직접 수정</b></span>
+            <span id="diff-badge" class="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300"></span>
+            <span class="text-xs text-slate-300">두 사람을 누르면 자리 교체, 점수를 누르면 수정</span>
             <span id="avoid-note" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-300"></span>
           </div>
           <div class="flex flex-wrap items-center gap-3">
-            <button id="btn-confirm-matchup" type="button" title="오늘 서폿 기록에 저장" class="rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-50 transition">이 조합으로 확정</button>
-            <button id="btn-rebalance-edited" type="button" class="hidden rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 transition">
-              수정 점수 반영해 다시 짜기
+            <button id="btn-confirm-matchup" type="button" title="오늘 서폿 기록에 저장" class="rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-4 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-50 transition">팀 확정</button>
+            <button id="btn-rebalance-edited" type="button" class="hidden rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-4 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30 transition">
+              수정한 점수로 다시 짜기
             </button>
             <div id="banner-totals" class="flex items-center gap-2 text-xs font-extrabold">
               
@@ -175,33 +180,35 @@
       <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 class="text-base font-extrabold text-white">포지션별 티어표 관리 (0~10점)</h2>
-            <p class="text-xs text-slate-400">점수를 수정하면 자동으로 저장되며, 실시간 동기화 연결 시 모든 사용자 화면에 즉시 반영됩니다.</p>
+            <h2 class="text-base font-extrabold text-white">티어표</h2>
+            <p class="text-xs text-slate-400">0~10점. 수정하면 모두에게 반영됩니다</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btn-export-json" type="button" class="rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition sm:text-sm">공유 코드 복사</button>
             <button id="btn-import-json" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition sm:text-sm">공유 코드 불러오기</button>
-            <button id="btn-reset-db" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition sm:text-sm">초기 티어표로 복원</button>
+            <button id="btn-reset-db" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition sm:text-sm">처음 티어표로 복원</button>
           </div>
         </div>
 
         <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-          <input id="editor-search" type="text" placeholder="멤버 검색..." class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none sm:max-w-xs" />
+          <input id="editor-search" type="text" placeholder="이름 검색" aria-label="이름 검색" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none sm:max-w-xs" />
           <input id="new-player-name" type="text" placeholder="새 멤버 이름" class="w-full rounded-xl border border-[#2a3865] bg-[#0b1020] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:max-w-xs" />
-          <button id="btn-add-player" type="button" class="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition">+ 멤버 추가</button>
+          <button id="btn-add-player" type="button" class="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition">멤버 추가</button>
         </div>
 
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+        <div class="relative mt-4 overflow-x-auto">
+          <table class="w-full min-w-[700px] border-collapse text-left text-xs">
             <thead>
               <tr class="border-b border-[#232f55] text-slate-400">
-                <th class="px-3 py-2.5 font-bold">이름</th>
-                <th class="px-2 py-2.5 text-center font-bold">TOP</th>
-                <th class="px-2 py-2.5 text-center font-bold">JGL</th>
-                <th class="px-2 py-2.5 text-center font-bold">MID</th>
-                <th class="px-2 py-2.5 text-center font-bold">ADC</th>
-                <th class="px-2 py-2.5 text-center font-bold">SUP</th>
-                <th class="px-3 py-2.5 text-right font-bold">관리</th>
+                <th class="sticky left-0 z-10 bg-[#11182f] py-2.5 pr-2 font-bold">이름</th>
+                <th class="px-1 py-2.5 text-center font-bold">TOP</th>
+                <th class="px-1 py-2.5 text-center font-bold">JGL</th>
+                <th class="px-1 py-2.5 text-center font-bold">MID</th>
+                <th class="px-1 py-2.5 text-center font-bold">ADC</th>
+                <th class="px-1 py-2.5 text-center font-bold">SUP</th>
+                <th class="px-2 py-2.5 font-bold">주라인</th>
+                <th class="px-2 py-2.5 font-bold">부라인</th>
+                <th class="py-2.5"><span class="sr-only">삭제</span></th>
               </tr>
             </thead>
             <tbody id="editor-tbody" class="divide-y divide-[#1a2342]"></tbody>
@@ -215,12 +222,12 @@
       <div class="rounded-2xl border border-[#1d2747] bg-[#11182f] p-4 shadow-xl">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 class="text-base font-extrabold text-white">디스코드 복붙용 포맷 출력</h2>
-            <p class="text-xs text-slate-400">현재 티어표와 최근 매칭 결과를 디스코드 코드블록으로 복사할 수 있습니다.</p>
+            <h2 class="text-base font-extrabold text-white">디스코드 출력</h2>
+            <p class="text-xs text-slate-400">티어표와 마지막 팀 결과를 복사합니다</p>
           </div>
           <div class="flex gap-2">
             <button id="btn-copy-discord-tier" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">티어표 복사</button>
-            <button id="btn-copy-discord-match" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-4 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">매칭 결과 복사</button>
+            <button id="btn-copy-discord-match" type="button" class="rounded-xl border border-[#2a3865] bg-[#182242] px-4 py-2 text-xs font-bold text-slate-200 hover:bg-[#22305a] transition">팀 결과 복사</button>
           </div>
         </div>
         <pre id="discord-tier-preview" class="mt-4 overflow-x-auto rounded-xl border border-[#232f55] bg-[#0b1020] p-4 font-mono text-xs leading-relaxed text-slate-200"></pre>
@@ -247,14 +254,14 @@
   <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-lg rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-white">티어표 공유 코드 불러오기</h3>
+        <h3 class="text-base font-extrabold text-white">공유 코드 불러오기</h3>
         <button id="import-modal-close" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition">✕</button>
       </div>
-      <p class="mt-1 text-xs text-slate-400">디스코드 등에서 복사한 티어표 공유 코드(압축 코드 또는 JSON)를 아래에 붙여넣고 적용하세요.</p>
+      <p class="mt-1 text-xs text-slate-400">불러오면 모두의 티어표가 바뀝니다</p>
       <textarea id="import-json-input" rows="7" placeholder='LOL1:eJx... 또는 [{"id":"p1","name":"최지훈","scores":{...}}]' class="mt-3 w-full rounded-xl border border-[#334375] bg-[#0b1020] p-3 font-mono text-xs text-slate-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"></textarea>
       <div class="mt-4 flex justify-end gap-2">
         <button id="import-modal-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
-        <button id="import-modal-apply" type="button" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition">적용하기</button>
+        <button id="import-modal-apply" type="button" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition">적용</button>
       </div>
     </div>
   </div>
@@ -262,12 +269,12 @@
   <!-- Single Score Edit Modal -->
   <div id="score-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
-      <h3 class="text-base font-extrabold text-white">점수 직접 수정</h3>
+      <h3 class="text-base font-extrabold text-white">점수 수정</h3>
       <p id="score-modal-desc" class="mt-1 text-xs text-slate-300"></p>
       <input id="score-modal-input" type="number" step="0.5" min="0" max="10" class="mt-3 w-full rounded-xl border border-[#334375] bg-[#0b1020] px-3 py-2 text-center text-lg font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none" />
       <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
         <input id="score-modal-save-db" type="checkbox" class="h-4 w-4 rounded accent-amber-400" />
-        <span>모두의 티어표에도 저장 (끄면 이번 판만)</span>
+        <span>티어표에도 저장</span>
       </label>
       <div class="mt-5 flex justify-end gap-2">
         <button id="score-modal-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">취소</button>
@@ -279,16 +286,16 @@
   <!-- Pre-Balance Missing Score Modal (1안) -->
   <div id="missing-score-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-lg rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
-      <h3 class="text-base font-extrabold text-white">미등록 라인 점수 확인</h3>
-      <p class="mt-1 text-xs text-slate-400">아래 멤버는 티어표에 해당 라인 점수가 비어 있어요. 밸런스를 짜기 전에 점수를 입력해 주세요.</p>
+      <h3 class="text-base font-extrabold text-white">점수 없는 라인</h3>
+      <p class="mt-1 text-xs text-slate-400">추정 점수입니다. 다르면 고치세요</p>
       <div id="missing-score-list" class="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1"></div>
       <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
         <input id="missing-save-db" type="checkbox" checked class="h-4 w-4 rounded accent-amber-400" />
-        <span>입력한 점수를 티어표에도 영구 저장하기</span>
+        <span>티어표에도 저장</span>
       </label>
       <div class="mt-5 flex flex-wrap justify-end gap-2">
-        <button id="missing-skip-btn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">추정치로 바로 짜기</button>
-        <button id="missing-apply-btn" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">점수 적용 후 밸런스 짜기</button>
+        <button id="missing-skip-btn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">추정 점수로 짜기</button>
+        <button id="missing-apply-btn" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition">적용하고 짜기</button>
       </div>
     </div>
   </div>
@@ -297,7 +304,7 @@
   <div id="pref-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
       <h3 id="pref-title" class="text-base font-extrabold text-white"></h3>
-      <p class="mt-1 text-xs text-slate-400">비선호 라인은 다른 방법이 없을 때만 배정돼요. 오전 7시에 기본값으로 돌아갑니다.</p>
+      <p class="mt-1 text-xs text-slate-400">오늘만 적용됩니다. 오전 7시에 초기화</p>
       <div id="pref-rows" class="mt-4 space-y-2"></div>
       <div class="mt-5 flex items-center justify-between gap-2">
         <button id="pref-reset" type="button" class="text-xs font-bold text-slate-400 hover:text-white transition">기본값으로</button>
@@ -313,7 +320,7 @@
   <div id="draw-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
       <h3 class="text-base font-extrabold text-white">서폿 뽑기</h3>
-      <p class="mt-1 text-xs text-slate-400">자원한 사람이 있으면 이름을 눌러 주세요. 남은 자리만 뽑아요.</p>
+      <p class="mt-1 text-xs text-slate-400">자원자를 누르세요. 남은 자리만 뽑습니다</p>
       <div id="draw-people" class="mt-3 flex flex-wrap gap-1.5"></div>
       <div id="draw-reels" class="mt-4 grid grid-cols-2 gap-3 only-child-full"></div>
       <p id="draw-status" aria-live="polite" class="mt-3 text-center text-sm font-bold text-amber-300"></p>
@@ -328,7 +335,7 @@
   <div id="roster-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
       <h3 class="text-base font-extrabold text-white">명단 확인</h3>
-      <p class="mt-1 text-xs text-slate-400">직접 고른 연결은 기억해서 다음부터 자동으로 맞춰요. 적용하면 지금 선택이 이 명단으로 바뀝니다.</p>
+      <p class="mt-1 text-xs text-slate-400">적용하면 지금 선택이 이 명단으로 바뀝니다</p>
       <div id="roster-list" class="mt-3 max-h-[50vh] space-y-1.5 overflow-y-auto pr-1"></div>
       <p id="roster-status" aria-live="polite" class="mt-3 text-center text-xs font-bold text-amber-300"></p>
       <div class="mt-4 flex justify-end gap-2">
@@ -345,8 +352,8 @@
       <div id="toss-teams" class="mt-3 flex gap-2"></div>
       <div class="coin-stage mt-6">
         <div id="toss-coin" class="coin">
-          <div class="coin-face bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950">A</div>
-          <div class="coin-face coin-back bg-gradient-to-br from-emerald-300 to-teal-600 text-slate-950">B</div>
+          <div class="coin-face bg-amber-400 text-slate-950">A</div>
+          <div class="coin-face coin-back bg-emerald-400 text-slate-950">B</div>
         </div>
       </div>
       <p id="toss-status" aria-live="polite" class="mt-5 text-center text-sm font-bold text-amber-300"></p>
@@ -361,7 +368,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224f"></script>
+  <script src="app.js?v=20261224g"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
   <script src="firebase-config.js?v=20261224e"></script>
@@ -374,13 +381,13 @@
     const setSyncBadge = (state, text) => {
       if (!syncBadge) return;
       if (state === 'connected') {
-        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300';
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 whitespace-nowrap px-2.5 py-0.5 text-[12px] font-bold text-emerald-300';
         syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>${text}`;
       } else if (state === 'error') {
-        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300';
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 whitespace-nowrap px-2.5 py-0.5 text-[12px] font-bold text-rose-300';
         syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>${text}`;
       } else {
-        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300';
+        syncBadge.className = 'inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 whitespace-nowrap px-2.5 py-0.5 text-[12px] font-bold text-amber-300';
         syncBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>${text}`;
       }
     };
@@ -438,7 +445,7 @@
               if (currentPlayers.length > 0) {
                 pushPlayersToCloud(currentPlayers);
               }
-              setSyncBadge('connected', '실시간 동기화 중');
+              setSyncBadge('connected', '동기화됨');
               return;
             }
             const data = snap.data();
@@ -457,7 +464,7 @@
                       window.__onCloudSyncApplied();
                     }
                     if (typeof showToast === 'function' && data.updatedBy !== auth.currentUser.uid) {
-                      showToast('다른 사용자가 티어표를 수정해 자동 동기화되었습니다.');
+                      showToast('티어표가 변경되었습니다');
                     }
                     isApplyingRemote = false;
                   }
@@ -466,7 +473,7 @@
                 console.error('Failed to parse remote players:', parseErr);
               }
             }
-            setSyncBadge('connected', '실시간 동기화 중');
+            setSyncBadge('connected', '동기화됨');
           },
           (error) => {
             console.error('Firestore onSnapshot error:', error);

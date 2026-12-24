@@ -142,14 +142,15 @@
       return out;
     }
 
-    // 기본값: 티어표 점수가 가장 높은 라인이 주라인, 두 번째가 부라인
+    // 기본값: 티어표에 정한 주·부라인, 없으면 점수가 높은 순서
     function defaultPrefs(player) {
-      const prefs = {};
-      LANES.forEach(l => { prefs[l] = 'ok'; });
+      const prefs = Object.fromEntries(LANES.map(l => [l, 'ok']));
       const ranked = LANES.filter(l => player.scores[l] !== null && player.scores[l] !== undefined)
         .sort((x, y) => player.scores[y] - player.scores[x]);
-      if (ranked[0]) prefs[ranked[0]] = 'main';
-      if (ranked[1]) prefs[ranked[1]] = 'sub';
+      const main = player.main || ranked.find(l => l !== player.sub);
+      const sub = player.sub || ranked.find(l => l !== main);
+      if (main) prefs[main] = 'main';
+      if (sub && sub !== main) prefs[sub] = 'sub';
       return prefs;
     }
     function getPrefs(player) {
@@ -401,9 +402,10 @@
         const target = btn.dataset.tab;
         document.querySelectorAll('.tab-btn').forEach(b => {
           b.className = b === btn
-            ? 'tab-btn rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition sm:text-sm'
-            : 'tab-btn rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm';
+            ? 'tab-btn min-h-[40px] flex-1 whitespace-nowrap rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition sm:text-sm'
+            : 'tab-btn min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition sm:text-sm';
         });
+        window.scrollTo(0, 0);
         document.getElementById('tab-balancer').classList.toggle('hidden', target !== 'balancer');
         document.getElementById('tab-editor').classList.toggle('hidden', target !== 'editor');
         document.getElementById('tab-discord').classList.toggle('hidden', target !== 'discord');
@@ -420,8 +422,8 @@
       mode = next;
       document.querySelectorAll('.mode-btn').forEach(b => {
         b.className = b.dataset.mode === mode
-          ? 'mode-btn rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition'
-          : 'mode-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition';
+          ? 'mode-btn min-h-[36px] rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition'
+          : 'mode-btn min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white transition';
       });
       updateSelectionUI();
     }
@@ -434,7 +436,7 @@
       list.innerHTML = filtered.map(p => {
         const isSel = selectedIds.has(p.id);
         const badges = LANES.filter(l => p.scores[l] !== null && p.scores[l] !== undefined)
-          .map(l => `<span class="rounded bg-[#1a2444] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">${l} ${Number(p.scores[l]).toFixed(1)}</span>`)
+          .map(l => `<span class="rounded bg-[#1a2444] px-1.5 py-0.5 text-[12px] font-bold text-slate-300">${l} ${Number(p.scores[l]).toFixed(1)}</span>`)
           .join('');
         return `
           <div class="flex items-center justify-between gap-2 rounded-xl border ${isSel ? 'border-blue-500/60 bg-blue-500/10' : 'border-[#202c50] bg-[#0e152b]'} px-3 py-2 transition">
@@ -442,11 +444,11 @@
               <div class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full ${isSel ? 'bg-blue-400' : 'bg-slate-600'}"></span>
                 <span class="truncate text-xs font-bold text-white">${p.name}</span>
-                ${guests.includes(p) ? `<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">용병 · 오늘만</span><button data-guest-del="${p.id}" type="button" class="px-1 text-xs text-slate-500 hover:text-rose-400" aria-label="${p.name} 용병 삭제">✕</button>` : ''}
+                ${guests.includes(p) ? `<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[12px] font-bold text-amber-300">용병</span><button data-guest-del="${p.id}" type="button" class="-my-1 px-2 py-1 text-xs text-slate-400 hover:text-rose-400" aria-label="${p.name} 용병 삭제">✕</button>` : ''}
               </div>
-              <div class="mt-1 flex flex-wrap gap-1">${badges || '<span class="text-[10px] text-slate-500">미등록</span>'}</div>
+              <div class="mt-1 flex flex-wrap gap-1">${badges || '<span class="text-[12px] text-slate-400">점수 없음</span>'}</div>
             </div>
-            <button data-toggle-id="${p.id}" type="button" class="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${isSel ? 'bg-blue-600 text-white' : 'bg-[#1a2444] text-slate-300 hover:bg-[#243260]'}">
+            <button data-toggle-id="${p.id}" type="button" class="min-h-[36px] shrink-0 rounded-lg px-3 py-1 text-[13px] font-bold transition ${isSel ? 'bg-blue-600 text-white' : 'bg-[#1a2444] text-slate-300 hover:bg-[#243260]'}">
               ${isSel ? '선택됨' : '선택'}
             </button>
           </div>
@@ -489,8 +491,8 @@
       document.getElementById('selected-count-max').textContent = `${teamCount() * 5}`;
       const sizeHint = document.getElementById('size-hint');
       sizeHint.classList.toggle('hidden', count <= 10);
-      sizeHint.textContent = count === 20 ? '20명: A·B·C·D 4팀으로 짜요.'
-        : `4팀은 ${20 - count}명이 더 필요해요. 2팀으로 하려면 ${count - 10}명을 빼 주세요.`;
+      sizeHint.textContent = count === 20 ? '20명, 4팀'
+        : count > 20 ? `${count}명. ${count - 20}명을 빼세요` : `${count}명. 2팀은 ${count - 10}명 초과, 4팀은 ${20 - count}명 부족`;
       renderPool();
 
       const chipsEl = document.getElementById('selected-chips');
@@ -510,18 +512,18 @@
           lockedCount++;
         }
         const selectHtml = mode !== 'free' ? `
-          <select data-lock-id="${p.id}" class="rounded-md border border-[#2f3f72] bg-[#0b1020] px-1.5 py-0.5 text-[11px] font-bold text-amber-300 focus:outline-none">
-            <option value="" ${!locked ? 'selected' : ''}>자유 (Auto)</option>
+          <select data-lock-id="${p.id}" class="rounded-md border border-[#2f3f72] bg-[#0b1020] px-1.5 py-1.5 text-[13px] font-bold text-amber-300" aria-label="${p.name} 라인 고정">
+            <option value="" ${!locked ? 'selected' : ''}>자동</option>
             ${LANES.map(l => `<option value="${l}" ${locked === l ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
         ` : '';
         const prefHtml = `
-          <button data-pref-id="${p.id}" type="button" class="inline-flex gap-0.5 rounded-md p-0.5 hover:bg-[#22305a] transition" title="눌러서 라인 선호 바꾸기" aria-label="${p.name} 라인 선호 바꾸기">
-            ${LANES.map(l => { const lv = getPrefs(p)[l]; return `<span class="rounded px-1 py-0.5 text-[9px] font-extrabold ${LEVEL_CLASS[lv]}">${l}</span>`; }).join('')}
+          <button data-pref-id="${p.id}" type="button" class="inline-flex gap-0.5 rounded-md py-1.5 hover:bg-[#22305a] transition" title="눌러서 라인 선호 바꾸기" aria-label="${p.name} 라인 선호 바꾸기">
+            ${LANES.map(l => { const lv = getPrefs(p)[l]; return `<span class="rounded px-[3px] py-0.5 text-[12px] font-extrabold ${LEVEL_CLASS[lv]}">${l}</span>`; }).join('')}
           </button>`;
         const log = supportLog[p.id];
         const logHtml = log ? `
-          <button data-log-id="${p.id}" type="button" class="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition" title="눌러서 기록 지우기">오늘 서폿 ${log.type === 'drawn' ? '완료' : '자원'}</button>
+          <button data-log-id="${p.id}" type="button" class="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[12px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition" title="눌러서 기록 지우기">오늘 서폿 ${log.type === 'drawn' ? '완료' : '자원'}</button>
         ` : '';
         return `
           <div class="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[#2a3865] bg-[#0e152b] px-2.5 py-1.5 text-xs font-bold text-white">
@@ -529,7 +531,7 @@
             ${prefHtml}
             ${logHtml}
             ${selectHtml}
-            <button data-remove-id="${p.id}" type="button" class="text-slate-400 hover:text-rose-400 transition">✕</button>
+            <button data-remove-id="${p.id}" type="button" class="-my-1 -mr-1.5 px-1.5 py-1.5 text-slate-400 hover:text-rose-400 transition" aria-label="${p.name} 빼기">✕</button>
           </div>
         `;
       }).join('');
@@ -559,10 +561,10 @@
         btn.addEventListener('click', () => {
           const p = getPlayerById(btn.dataset.logId);
           if (!p) return;
-          openConfirm('오늘 서폿 기록 삭제', `${p.name}님의 오늘 서폿 기록을 지울까요? 지우면 다시 서폿 뽑기 후보가 됩니다.`, () => {
+          openConfirm('오늘 서폿 기록 삭제', `${p.name}의 기록을 지우면 다시 뽑기 후보가 됩니다`, () => {
             writeSupportLog({ [p.id]: null });
             updateSelectionUI();
-            showToast(`${p.name}님의 서폿 기록을 지웠습니다.`);
+            showToast(`${p.name} 서폿 기록 삭제됨`);
           });
         });
       });
@@ -572,17 +574,17 @@
       // Warnings
       const overflowLanes = LANES.filter(l => laneCounts[l] > teamCount());
       if (overflowLanes.length > 0) {
-        warnEl.textContent = `경고: ${overflowLanes.join(', ')} 라인에 ${teamCount()}명 초과 고정되었습니다. (라인당 최대 ${teamCount()}명)`;
+        warnEl.textContent = `${overflowLanes.join(', ')} 고정은 ${teamCount()}명까지`;
         warnEl.classList.remove('hidden');
       } else {
         warnEl.classList.add('hidden');
       }
 
       if (mode === 'hybrid') {
-        hintEl.textContent = `원하는 멤버만 고정하세요 (${lockedCount}명 고정 · 나머지 자동)`;
+        hintEl.textContent = `${lockedCount}명 고정`;
         resetLocksBtn.classList.toggle('hidden', lockedCount === 0);
       } else if (mode === 'fixed') {
-        hintEl.textContent = `모든 멤버의 라인을 지정하세요 (${lockedCount}/${teamCount() * 5}명 지정)`;
+        hintEl.textContent = `${lockedCount}/${teamCount() * 5}명 지정`;
         resetLocksBtn.classList.toggle('hidden', lockedCount === 0);
       } else {
         hintEl.textContent = '';
@@ -642,7 +644,7 @@
 
     const ROSTER_LABEL = {
       exact: ['같은 이름', 'text-emerald-300'], memory: ['기억한 이름', 'text-emerald-300'], similar: ['비슷한 이름', 'text-sky-300'],
-      ask: ['골라 주세요', 'text-amber-300'], new: ['티어표에 없음', 'text-rose-300']
+      ask: ['확인 필요', 'text-amber-300'], new: ['티어표에 없음', 'text-rose-300']
     };
     let roster = [];
     function openRoster(text) {
@@ -658,12 +660,12 @@
       const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
       const open = roster.filter(r => !r.id).length;
       const total = new Set(ids).size + roster.filter(r => r.id === 'guest').length;
-      const msg = open ? `${open}명을 골라 주세요.`
-        : dup.length ? `${getPlayerById(dup[0]).name}님이 두 번 들어갔어요.`
-        : total > 20 ? `${total}명이에요. 4팀은 20명까지라 ${total - 20}명을 제외해 주세요.`
-        : total === 20 ? '20명이에요. A·B·C·D 4팀으로 짤 수 있어요.'
-        : total > 10 ? `${total}명이에요. 4팀은 ${20 - total}명이 더 필요하고, 2팀이면 ${total - 10}명을 제외해 주세요.`
-        : total < 10 ? `${total}명이에요. ${10 - total}명이 더 필요해요.` : '10명이 모두 모였어요.';
+      const msg = open ? `${open}명 확인 필요`
+        : dup.length ? `${getPlayerById(dup[0]).name} 중복`
+        : total > 20 ? `${total}명. ${total - 20}명을 제외하세요`
+        : total === 20 ? '20명, 4팀'
+        : total > 10 ? `${total}명. 2팀은 ${total - 10}명 초과, 4팀은 ${20 - total}명 부족`
+        : total < 10 ? `${total}명. ${10 - total}명 부족` : '10명';
       return { ok: !open && !dup.length && total > 0 && total <= MAX_PLAYERS, msg };
     }
     function renderRoster() {
@@ -676,12 +678,12 @@
           <div class="flex items-center gap-2 rounded-xl border ${r.id ? 'border-[#232f55]' : 'border-amber-400/70'} bg-[#0b1020] px-3 py-2">
             <div class="min-w-0 flex-1">
               <div class="truncate text-xs font-bold text-white">${r.nick}</div>
-              <div class="text-[10px] font-bold ${color}">${label}</div>
+              <div class="text-[12px] font-bold ${color}">${label}</div>
             </div>
             <select data-roster-idx="${i}" aria-label="${r.nick} 연결" class="w-40 rounded-lg border border-[#334375] bg-[#121930] px-2 py-1.5 text-xs font-bold text-amber-300 focus:outline-none">
               ${r.id ? '' : '<option value="" selected>선택하세요</option>'}
               ${r.candidates.map(p => opt(p.id, p.name)).join('')}
-              ${opt('guest', '용병으로 추가 (오늘만)')}
+              ${opt('guest', '용병으로 추가')}
               ${opt('skip', '제외')}
               <optgroup label="다른 멤버">${rest.map(p => opt(p.id, p.name)).join('')}</optgroup>
             </select>
@@ -739,7 +741,7 @@
     // Add Guest
     document.getElementById('btn-add-guest').addEventListener('click', () => {
       const name = cleanName(document.getElementById('guest-name').value);
-      if (!name) { showToast('용병 이름을 입력해 주세요.'); return; }
+      if (!name) { showToast('용병 이름을 입력하세요'); return; }
       const scores = {};
       LANES.forEach(l => {
         const v = document.getElementById(`guest-${l}`).value;
@@ -757,7 +759,7 @@
       document.getElementById('guest-name').value = '';
       LANES.forEach(l => document.getElementById(`guest-${l}`).value = '');
       updateSelectionUI();
-      showToast(permanent ? `${name}님이 티어표에 추가되었습니다.` : `${name}님이 오늘만 용병으로 추가되었습니다.`);
+      showToast(permanent ? `${name} 티어표에 추가됨` : `${name} 용병으로 추가됨`);
     });
 
     // Pre-Balance Missing Score Check (1안)
@@ -783,10 +785,10 @@
         <div class="flex items-center justify-between gap-3 rounded-xl border border-[#232f55] bg-[#0b1020] px-3 py-2">
           <div>
             <span class="text-xs font-bold text-white">${m.player.name}</span>
-            <span class="ml-1.5 rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-300">${m.lane}</span>
+            <span class="ml-1.5 rounded bg-blue-500/20 px-1.5 py-0.5 text-[12px] font-bold text-blue-300">${m.lane}</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-[10px] text-slate-400">추정 ${m.est.toFixed(1)}</span>
+            <span class="text-[12px] text-slate-400">추정 ${m.est.toFixed(1)}</span>
             <input data-missing-idx="${idx}" type="number" step="0.5" min="0" max="10" value="${m.est.toFixed(1)}" class="w-20 rounded-lg border border-[#334375] bg-[#121930] px-2 py-1 text-center text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-none" />
           </div>
         </div>
@@ -989,7 +991,7 @@
       const selectedList = Array.from(selectedIds).map(id => getPlayerById(id)).filter(Boolean);
       if (!isFullRoster(selectedList.length)) return;
       const found = selectedList.length === 20 ? findFourTeams(selectedList) : findBestMatchups(selectedList);
-      if (!found.length) { showToast('가능한 조합이 없습니다. 고정한 라인을 확인해 주세요.'); return; }
+      if (!found.length) { showToast('팀을 짤 수 없습니다. 라인 고정을 확인하세요'); return; }
       currentMatchups = found;
       activeMatchupIdx = 0;
       swapPick = null;
@@ -997,7 +999,6 @@
       batchConfirmed = false;
       confirmedMatchup = null;
       renderMatchupBoard();
-      showToast('최적 밸런스 조합을 찾았습니다!');
       const bar = document.getElementById('candidate-bar');
       const top = bar.getBoundingClientRect().top;
       if (top > window.innerHeight * 0.6 || top < 0) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1030,7 +1031,7 @@
         <div class="flex items-center justify-between gap-2 rounded-xl border border-[#232f55] bg-[#0b1020] px-3 py-2">
           <span class="w-10 text-xs font-extrabold text-slate-200">${l}</span>
           <div class="flex gap-1">
-            ${LEVELS.map(lv => `<button data-pl="${l}" data-lv="${lv}" type="button" aria-pressed="${prefEditing.prefs[l] === lv}" class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${prefEditing.prefs[l] === lv ? LEVEL_CLASS[lv].replace('line-through', '') + ' ring-1 ring-white/40' : 'bg-[#121930] text-slate-500 hover:text-white'}">${LEVEL_LABEL[lv]}</button>`).join('')}
+            ${LEVELS.map(lv => `<button data-pl="${l}" data-lv="${lv}" type="button" aria-pressed="${prefEditing.prefs[l] === lv}" class="min-h-[36px] rounded-lg px-2.5 py-1 text-[13px] font-bold transition ${prefEditing.prefs[l] === lv ? LEVEL_CLASS[lv].replace('line-through', '') + ' ring-1 ring-white/40' : 'bg-[#121930] text-slate-400 hover:text-white'}">${LEVEL_LABEL[lv]}</button>`).join('')}
           </div>
         </div>`).join('');
       box.querySelectorAll('[data-pl]').forEach(btn => btn.addEventListener('click', () => {
@@ -1057,7 +1058,7 @@
     document.getElementById('pref-apply').addEventListener('click', () => {
       const levels = Object.values(prefEditing.prefs);
       if (!levels.includes('main') || !levels.includes('sub')) {
-        showToast('주라인과 부라인을 하나씩 골라 주세요.');
+        showToast('주라인과 부라인을 하나씩 정하세요');
         return;
       }
       lanePrefs[prefEditing.id] = prefEditing.prefs;
@@ -1098,12 +1099,12 @@
         const vol = draw.volunteers.has(p.id);
         const ex = !vol && !draw.ignoreExempt && isDrawExempt(p);
         const cls = vol ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : ex ? 'border-[#232f55] bg-transparent text-slate-500 line-through' : 'border-[#334375] bg-[#0b1020] text-slate-200';
-        return `<button data-vol-id="${p.id}" type="button" ${ready ? '' : 'disabled'} aria-pressed="${vol}" class="rounded-lg border px-2.5 py-1 text-xs font-bold transition ${cls}">${p.name}${vol ? ' · 자원' : ex ? ' · 면제' : getPrefs(p).SUP === 'main' ? ' · 서폿 주라인' : ''}</button>`;
+        return `<button data-vol-id="${p.id}" type="button" ${ready ? '' : 'disabled'} aria-pressed="${vol}" class="min-h-[36px] rounded-lg border px-3 py-1 text-xs font-bold transition ${cls}">${p.name}${vol ? ' 자원' : ex ? ' 면제' : getPrefs(p).SUP === 'main' ? ' (주라인 서폿)' : ''}</button>`;
       }).join('');
       document.querySelectorAll('[data-vol-id]').forEach(btn => btn.addEventListener('click', () => {
         const id = btn.dataset.volId;
         if (draw.volunteers.has(id)) draw.volunteers.delete(id);
-        else if (draw.volunteers.size >= teamCount()) { showToast(`서폿은 ${teamCount()}명까지입니다.`); return; }
+        else if (draw.volunteers.size >= teamCount()) { showToast(`서폿은 ${teamCount()}명까지`); return; }
         else draw.volunteers.add(id);
         renderDraw();
       }));
@@ -1115,13 +1116,13 @@
       }
       document.getElementById('draw-status').textContent =
         draw.phase === 'done' ? `당첨: ${draw.winners.map(p => p.name).join(', ')}`
-        : draw.phase === 'spin' ? '두구두구...'
-        : draw.asking ? `${mains.map(p => p.name).join(', ')}님은 주라인이 서폿이에요. 자원하면 이름을 눌러 주세요.`
-        : need === 0 ? `자원자 ${teamCount()}명으로 서폿이 다 찼어요.`
-        : short ? `후보가 ${pool.length}명이라 ${need}명을 뽑을 수 없어요. 오늘 면제를 이번만 풀고 뽑을까요?`
-        : `후보 ${pool.length}명 중 ${need}명을 뽑아요. 확률은 모두 같아요.`;
+        : draw.phase === 'spin' ? '뽑는 중'
+        : draw.asking ? `${mains.map(p => p.name).join(', ')} 자원 확인`
+        : need === 0 ? `서폿 ${teamCount()}명 확정`
+        : short ? `후보 ${pool.length}명, ${need - pool.length}명 부족`
+        : `후보 ${pool.length}명 중 ${need}명`;
       const main = document.getElementById('draw-main');
-      main.textContent = draw.phase === 'done' || need === 0 ? 'SUP 고정하고 조합 찾기' : short ? '면제 풀고 전원에서' : draw.asking ? '자원 없이 돌리기' : '슬롯 돌리기';
+      main.textContent = draw.phase === 'done' || need === 0 ? '팀 짜기' : short ? '면제 풀고 뽑기' : draw.asking ? '자원 없이 뽑기' : `${need}명 뽑기`;
       main.disabled = draw.phase === 'spin';
       document.getElementById('draw-cancel').disabled = draw.phase === 'spin';
     }
@@ -1167,7 +1168,7 @@
       drawnIds = new Set(draw.winners.map(p => p.id));
       toggleModal('draw-modal', false);
       setMode('hybrid');
-      if (document.getElementById('btn-balance').disabled) showToast('라인 고정을 확인해 주세요.');
+      if (document.getElementById('btn-balance').disabled) showToast('라인 고정을 확인하세요');
       else startBalancing();
     });
 
@@ -1224,10 +1225,10 @@
       document.getElementById('toss-teams').innerHTML = t.teams.map((rows, i) => `
         <div class="flex-1 rounded-xl border px-3 py-2 transition ${decided && t.winner === i ? 'border-amber-400 bg-amber-400/10' : 'border-[#232f55] bg-[#0b1020]'} ${decided && t.winner !== i ? 'opacity-50' : ''}">
           <div class="text-xs font-black ${i === 0 ? 'text-amber-300' : 'text-emerald-300'}">${'AB'[i]}팀</div>
-          <div class="mt-1 text-[11px] leading-relaxed text-slate-300">${rows.map(r => r.name).join(', ')}</div>
+          <div class="mt-1 text-[13px] leading-relaxed text-slate-300">${rows.map(r => r.name).join(', ')}</div>
         </div>`).join('');
       document.getElementById('toss-status').textContent =
-        t.phase === 'spin' ? '빙글빙글...' : decided ? `${'AB'[t.winner]}팀 승리! 진영을 골라 주세요.` : '이긴 팀이 진영을 골라요.';
+        t.phase === 'spin' ? '던지는 중' : decided ? `${'AB'[t.winner]}팀 승. 진영을 고르세요` : '이긴 팀이 진영을 고릅니다';
       document.getElementById('toss-throw').classList.toggle('hidden', decided);
       document.getElementById('toss-throw').disabled = t.phase === 'spin';
       document.getElementById('toss-later').disabled = t.phase === 'spin';
@@ -1263,7 +1264,7 @@
       activeMatchupIdx = currentMatchups.indexOf(m);
       toggleModal('toss-modal', false);
       renderMatchupBoard();
-      showToast(`${'AB'[t.winner]}팀이 ${side === 'blue' ? '블루' : '레드'} 진영을 골랐습니다.`);
+      showToast(`${'AB'[t.winner]}팀 ${side === 'blue' ? '블루' : '레드'} 선택`);
     }));
 
     document.getElementById('btn-balance').addEventListener('click', () => {
@@ -1282,13 +1283,13 @@
       const banner = document.getElementById('balance-summary-banner');
       const rebalBtn = document.getElementById('btn-rebalance-edited');
 
+      document.getElementById('btn-copy-matchup').disabled = !currentMatchups.length;
       if (!currentMatchups.length) {
         candBar.classList.add('hidden');
         banner.classList.add('hidden');
         board.innerHTML = `
           <div class="col-span-full rounded-2xl border border-dashed border-[#2a3865] bg-[#0e152b]/60 p-10 text-center">
-            <p class="text-sm font-bold text-slate-300">10명(2팀) 또는 20명(4팀)을 선택하고 <span class="text-amber-300">최적 밸런스 조합 찾기</span>를 눌러주세요.</p>
-            <p class="mt-1 text-xs text-slate-500">포지션 자유 · 일부 고정(혼합) · 포지션 지정 모드를 모두 지원합니다.</p>
+            <p class="text-sm font-bold text-slate-300">10명 또는 20명을 선택하세요</p>
           </div>
         `;
         return;
@@ -1297,8 +1298,8 @@
       candBar.classList.remove('hidden');
       candBar.classList.add('flex');
       candBtns.innerHTML = currentMatchups.map((m, idx) => `
-        <button data-cand-idx="${idx}" type="button" class="rounded-full px-3 py-1 text-xs font-extrabold transition ${idx === activeMatchupIdx ? 'bg-amber-400 text-slate-950' : 'border border-[#2a3865] bg-[#182242] text-slate-300 hover:bg-[#22305a]'}">
-          ${idx + 1}안 (±${m.diff.toFixed(1)})
+        <button data-cand-idx="${idx}" type="button" class="min-h-[36px] rounded-full px-3.5 py-1 text-xs font-extrabold transition ${idx === activeMatchupIdx ? 'bg-amber-400 text-slate-950' : 'border border-[#2a3865] bg-[#182242] text-slate-300 hover:bg-[#22305a]'}">
+          ${idx + 1}안 (${m.diff.toFixed(1)})
         </button>
       `).join('');
       candBtns.querySelectorAll('[data-cand-idx]').forEach(btn => {
@@ -1317,10 +1318,10 @@
 
       banner.classList.remove('hidden');
       banner.classList.add('flex');
-      document.getElementById('diff-badge').textContent = `±${m.diff.toFixed(1)} ${m.diff <= 0.5 ? '황금 밸런스' : m.diff <= 1.5 ? '양호' : '조정 권장'}`;
+      document.getElementById('diff-badge').textContent = `${m.diff.toFixed(1)}점 차`;
       document.getElementById('banner-totals').innerHTML = keys.map((k, i) =>
         `<span class="${TEAM_STYLE[k].color}">${isFourTeam(m) ? k : k === 'blue' ? '블루' : '레드'} ${totals[i].toFixed(1)}</span>`
-      ).join(isFourTeam(m) ? '' : '<span class="text-slate-500">VS</span>');
+      ).join(isFourTeam(m) ? '' : '<span class="text-slate-400">:</span>');
       rebalBtn.classList.toggle('hidden', !hasEditedSinceBalance);
       const levelOf = (r) => { const p = getPlayerById(r.id); return p ? getLaneLevel(p, r.lane) : 'ok'; };
       const avoided = keys.flatMap(k => m[k]).filter(r => levelOf(r) === 'avoid' && !(r.lane === 'SUP' && (batchConfirmed || drawnIds.has(r.id))));
@@ -1331,9 +1332,9 @@
       const tossDone = isFourTeam(confirmedMatchup) || !!(confirmedMatchup && confirmedMatchup.toss && confirmedMatchup.toss.phase === 'done');
       const isConfirmed = m === confirmedMatchup;
       confirmBtn.disabled = batchConfirmed && (tossDone || !isConfirmed);
-      confirmBtn.textContent = !batchConfirmed ? '이 조합으로 확정'
+      confirmBtn.textContent = !batchConfirmed ? '팀 확정'
         : !isConfirmed ? `${currentMatchups.indexOf(confirmedMatchup) + 1}안 확정됨`
-        : tossDone ? '확정됨' : '코인토스 하기';
+        : tossDone ? '확정됨' : '코인토스';
 
       const renderTeamCard = (teamKey, title, colorClass, borderClass, total, rows) => `
         <div class="rounded-2xl border ${borderClass} bg-[#0e152b] p-4 shadow-xl">
@@ -1341,11 +1342,11 @@
             <div class="flex items-center gap-2">
               <span class="h-2.5 w-2.5 rounded-full ${TEAM_STYLE[teamKey].dot}"></span>
               <h3 class="text-sm font-black tracking-wide ${colorClass}">${title}</h3>
-              ${m.toss && m.toss.phase === 'done' && m.toss.winnerSide === teamKey ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">코인토스 승</span>' : ''}
+              ${m.toss && m.toss.phase === 'done' && m.toss.winnerSide === teamKey ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[12px] font-extrabold text-amber-300">코인토스 승</span>' : ''}
             </div>
             <div class="text-right">
               <div class="text-sm font-black text-white">총점 <span class="${colorClass}">${total.toFixed(1)}</span></div>
-              <div class="text-[10px] text-slate-400">평균 ${(total / 5).toFixed(2)}</div>
+              <div class="text-[12px] text-slate-400">평균 ${(total / 5).toFixed(2)}</div>
             </div>
           </div>
           <div class="mt-3 space-y-2">
@@ -1354,13 +1355,13 @@
               return `
                 <div data-swap-team="${teamKey}" data-swap-lane="${r.lane}" class="flex cursor-pointer items-center justify-between rounded-xl border ${isPicked ? 'border-amber-400 bg-amber-400/10' : 'border-[#1d2747] bg-[#131b36] hover:border-[#324478]'} px-3 py-2.5 transition">
                   <div class="flex items-center gap-2.5">
-                    <span class="w-10 rounded-md bg-[#1d284a] py-0.5 text-center text-[10px] font-extrabold text-slate-300">${r.lane}</span>
-                    <span class="text-xs font-bold text-white">${r.name}</span>
-                    ${r.isEstimated ? '<span class="rounded bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">추정</span>' : ''}
-                    ${levelOf(r) !== 'ok' ? `<span class="rounded px-1.5 py-0.5 text-[9px] font-extrabold ${LEVEL_CLASS[levelOf(r)].replace('line-through', '')}">${LEVEL_LABEL[levelOf(r)]}</span>` : ''}
-                    ${mode !== 'free' && lockedLanes[r.id] === r.lane ? '<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] text-amber-300" title="포지션 고정">🔒</span>' : ''}
+                    <span class="w-11 rounded-md bg-[#1d284a] py-0.5 text-center text-[12px] font-extrabold text-slate-300">${r.lane}</span>
+                    <span class="text-sm font-bold text-white">${r.name}</span>
+                    ${r.isEstimated ? '<span class="rounded bg-slate-700 px-1.5 py-0.5 text-[12px] font-bold text-amber-300">추정</span>' : ''}
+                    ${levelOf(r) !== 'ok' ? `<span class="rounded px-1.5 py-0.5 text-[12px] font-extrabold ${LEVEL_CLASS[levelOf(r)].replace('line-through', '')}">${LEVEL_LABEL[levelOf(r)]}</span>` : ''}
+                    ${mode !== 'free' && lockedLanes[r.id] === r.lane ? '<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[12px] text-amber-300" title="포지션 고정">고정</span>' : ''}
                   </div>
-                  <button data-edit-score-team="${teamKey}" data-edit-score-lane="${r.lane}" type="button" class="rounded-lg border border-[#334375] bg-[#0b1020] px-2.5 py-1 text-xs font-extrabold text-amber-300 hover:border-amber-400 hover:bg-amber-400/15 transition" title="클릭해 점수 수정">
+                  <button data-edit-score-team="${teamKey}" data-edit-score-lane="${r.lane}" type="button" class="rounded-lg border border-[#334375] bg-[#0b1020] px-3 py-1.5 text-sm font-extrabold text-amber-300 hover:border-amber-400 hover:bg-amber-400/15 transition" title="클릭해 점수 수정">
                     ${r.score.toFixed(1)}
                   </button>
                 </div>
@@ -1408,7 +1409,7 @@
           // Swap player identity & recalc score for new lane
           const pA = getPlayerById(a.id);
           const pB = getPlayerById(b.id);
-          if (!pA || !pB) { swapPick = null; renderMatchupBoard(); showToast('티어표에서 삭제된 멤버는 바꿀 수 없습니다.'); return; }
+          if (!pA || !pB) { swapPick = null; renderMatchupBoard(); showToast('티어표에서 삭제된 멤버입니다'); return; }
           const sA = getEffectiveScore(pA, lane);
           const sB = getEffectiveScore(pB, swapPick.lane);
 
@@ -1416,7 +1417,7 @@
           m[team][idxB] = { ...a, lane: lane, score: sA.score, isEstimated: sA.isEstimated };
           swapPick = null;
           renderMatchupBoard();
-          showToast(`${a.name} ↔ ${b.name} 스왑 완료!`);
+          showToast(`${a.name} ↔ ${b.name} 교체됨`);
         });
       });
     }
@@ -1425,7 +1426,7 @@
     let editingRow = null;
     function openScoreModal(row) {
       editingRow = row;
-      document.getElementById('score-modal-desc').textContent = `${row.name} (${row.lane})의 점수를 입력하세요 (0~10, 0.5 단위 권장)`;
+      document.getElementById('score-modal-desc').textContent = `${row.name} (${row.lane}) 0~10점`;
       document.getElementById('score-modal-input').value = row.score.toFixed(1);
       document.getElementById('score-modal-save-db').checked = false;
       const modal = document.getElementById('score-modal');
@@ -1442,7 +1443,7 @@
     document.getElementById('score-modal-apply').addEventListener('click', () => {
       if (!editingRow) return;
       const val = Math.max(0, Math.min(10, Number(document.getElementById('score-modal-input').value)));
-      if (Number.isNaN(val)) { showToast('올바른 숫자를 입력해 주세요.'); return; }
+      if (Number.isNaN(val)) { showToast('0~10 사이 숫자를 입력하세요'); return; }
       editingRow.score = val;
       editingRow.isEstimated = false;
       sessionScoreOverrides[`${editingRow.id}:${editingRow.lane}`] = val;
@@ -1458,24 +1459,38 @@
       const { name, lane } = editingRow;
       closeScoreModal();
       renderMatchupBoard();
-      showToast(`${name} (${lane}) 점수가 ${val.toFixed(1)}점으로 반영되었습니다.`);
+      showToast(`${name} (${lane}) ${val.toFixed(1)}점`);
     });
 
     // Tier Editor Tab
+    // 점수를 고치면 '자동' 라인 표시만 갱신한다 (입력 칸의 포커스 유지)
+    function renderEditorLanes(p) {
+      document.querySelectorAll(`[data-ed-main="${p.id}"]`).forEach(sel => {
+        const k = sel.dataset.edKind;
+        sel.options[0].textContent = `자동 ${LANES.find(l => defaultPrefs({ ...p, [k]: undefined })[l] === k) || ''}`;
+      });
+    }
     function renderEditor() {
       const q = document.getElementById('editor-search').value.trim().toLowerCase();
       const tbody = document.getElementById('editor-tbody');
       const filtered = players.filter(p => p.name.toLowerCase().includes(q));
       tbody.innerHTML = filtered.map(p => `
-        <tr class="hover:bg-[#17203d]/60">
-          <td class="px-3 py-2 font-bold text-white">${p.name}</td>
+        <tr>
+          <td class="sticky left-0 z-10 max-w-[110px] bg-[#11182f] py-1.5 pr-2 font-bold text-white">${p.name}</td>
           ${LANES.map(l => `
-            <td class="px-2 py-1.5 text-center">
-              <input data-ed-id="${p.id}" data-ed-lane="${l}" type="number" step="0.5" min="0" max="10" value="${p.scores[l] !== null && p.scores[l] !== undefined ? p.scores[l] : ''}" placeholder="-" class="w-16 rounded-lg border border-[#2a3865] bg-[#0b1020] px-1.5 py-1 text-center text-xs font-bold text-amber-300 placeholder-slate-600 focus:border-amber-400 focus:outline-none" />
+            <td class="px-0.5 py-1.5 text-center sm:px-1">
+              <input data-ed-id="${p.id}" data-ed-lane="${l}" type="number" step="0.5" min="0" max="10" value="${p.scores[l] !== null && p.scores[l] !== undefined ? p.scores[l] : ''}" aria-label="${p.name} ${l} 점수" placeholder="-" class="no-spin w-11 rounded-lg border border-[#2a3865] bg-[#0b1020] px-0.5 py-2 sm:w-16 text-center text-xs font-bold text-amber-300 placeholder-slate-600 focus:border-amber-400 focus:outline-none" />
             </td>
           `).join('')}
-          <td class="px-3 py-2 text-right">
-            <button data-del-id="${p.id}" type="button" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-300 hover:bg-rose-500/20 transition">삭제</button>
+          ${['main', 'sub'].map(k => `
+            <td class="px-1 py-1.5">
+              <select data-ed-main="${p.id}" data-ed-kind="${k}" aria-label="${p.name} ${k === 'main' ? '주라인' : '부라인'}" class="w-28 rounded-lg border border-[#2a3865] bg-[#0b1020] px-1.5 py-2 text-xs font-bold ${p[k] ? (k === 'main' ? 'text-amber-300' : 'text-sky-300') : 'text-slate-400'}">
+                <option value="">자동 ${LANES.find(l => defaultPrefs({ ...p, [k]: undefined })[l] === k) || ''}</option>
+                ${LANES.map(l => `<option value="${l}" ${p[k] === l ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </td>`).join('')}
+          <td class="py-1.5 pl-1 text-right">
+            <button data-del-id="${p.id}" type="button" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[13px] font-bold text-rose-300 hover:bg-rose-500/20 transition">삭제</button>
           </td>
         </tr>
       `).join('');
@@ -1488,7 +1503,22 @@
           p.scores[inp.dataset.edLane] = v === '' ? null : Math.max(0, Math.min(10, Number(v)));
           savePlayers();
           updateSelectionUI();
-          showToast(`${p.name} (${inp.dataset.edLane}) 점수가 저장되었습니다.`);
+          showToast(`${p.name} ${inp.dataset.edLane} 저장됨`);
+          renderEditorLanes(p);
+        });
+      });
+
+      tbody.querySelectorAll('[data-ed-main]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const p = getPlayerById(sel.dataset.edMain);
+          if (!p) return;
+          const kind = sel.dataset.edKind, other = kind === 'main' ? 'sub' : 'main';
+          if (sel.value) p[kind] = sel.value; else delete p[kind];
+          if (p[other] && p[other] === p[kind]) delete p[other];
+          savePlayers();
+          renderEditor();
+          updateSelectionUI();
+          document.querySelector(`[data-ed-main="${p.id}"][data-ed-kind="${kind}"]`)?.focus();
         });
       });
 
@@ -1497,14 +1527,14 @@
           const id = btn.dataset.delId;
           const p = getPlayerById(id);
           if (!p) return;
-          openConfirm('멤버 삭제', `${p.name}님을 티어표에서 삭제할까요?`, () => {
+          openConfirm('멤버 삭제', `${p.name}을(를) 모두의 티어표에서 삭제합니다`, () => {
             players = players.filter(x => x.id !== id);
             selectedIds.delete(id);
             delete lockedLanes[id];
             savePlayers();
             renderEditor();
             updateSelectionUI();
-            showToast(`${p.name}님이 삭제되었습니다.`);
+            showToast(`${p.name} 삭제됨`);
           });
         });
       });
@@ -1513,18 +1543,18 @@
     document.getElementById('editor-search').addEventListener('input', renderEditor);
     document.getElementById('btn-add-player').addEventListener('click', () => {
       const name = cleanName(document.getElementById('new-player-name').value);
-      if (!name) { showToast('추가할 멤버 이름을 입력해 주세요.'); return; }
+      if (!name) { showToast('이름을 입력하세요'); return; }
       players.unshift({ id: 'p_' + Date.now(), name, scores: { TOP: null, JGL: null, MID: null, ADC: null, SUP: null } });
       document.getElementById('new-player-name').value = '';
       savePlayers();
       renderEditor();
       updateSelectionUI();
-      showToast(`${name}님이 추가되었습니다.`);
+      showToast(`${name} 추가됨`);
     });
 
     // Discord Formatting
     function buildDiscordTierText() {
-      const lines = ['```', '========================================', '  🏆 롤 내전 포지션별 티어표 (0~10점)', '========================================'];
+      const lines = ['```', '========================================', '  롤 내전 티어표', '========================================'];
       LANES.forEach(l => {
         lines.push(`[${l}]`);
         const grouped = {};
@@ -1546,16 +1576,16 @@
     }
 
     function buildDiscordMatchText() {
-      if (!currentMatchups.length) return '아직 생성된 팀 밸런스 결과가 없습니다.';
+      if (!currentMatchups.length) return '팀 결과가 없습니다';
       const m = currentMatchups[activeMatchupIdx];
       const bar = '----------------------------------------';
-      const lines = ['```', `🏆 롤 내전 ${isFourTeam(m) ? '4팀 편성' : '5대5 매칭'} 결과 (차이 ±${m.diff.toFixed(1)})`];
+      const lines = ['```', `롤 내전 ${m.diff.toFixed(1)}점 차`];
       teamKeysOf(m).forEach(k => {
         const { title, icon } = TEAM_STYLE[k];
         lines.push(bar, `${isFourTeam(m) ? '' : icon + ' '}${title} (총점 ${sumScore(m[k]).toFixed(1)})`,
           ...m[k].map(r => `  ${r.lane} │ ${r.name} (${r.score.toFixed(1)})`));
       });
-      if (m.toss && m.toss.phase === 'done') lines.push(bar, `🪙 코인토스 승: ${TEAM_STYLE[m.toss.winnerSide].title} (진영 선택)`);
+      if (m.toss && m.toss.phase === 'done') lines.push(bar, `코인토스 승: ${TEAM_STYLE[m.toss.winnerSide].title} (진영 선택)`);
       lines.push('```');
       return lines.join('\n');
     }
@@ -1564,12 +1594,12 @@
       document.getElementById('discord-tier-preview').textContent = buildDiscordTierText();
     }
 
-    document.getElementById('btn-copy-matchup').addEventListener('click', () => copyText(buildDiscordMatchText(), '매칭 결과가 디스코드 형식으로 복사되었습니다!'));
-    document.getElementById('btn-copy-discord-match').addEventListener('click', () => copyText(buildDiscordMatchText(), '매칭 결과가 복사되었습니다!'));
-    document.getElementById('btn-copy-discord-tier').addEventListener('click', () => copyText(buildDiscordTierText(), '티어표가 디스코드 형식으로 복사되었습니다!'));
+    document.getElementById('btn-copy-matchup').addEventListener('click', () => copyText(buildDiscordMatchText(), '복사됨'));
+    document.getElementById('btn-copy-discord-match').addEventListener('click', () => copyText(buildDiscordMatchText(), '복사됨'));
+    document.getElementById('btn-copy-discord-tier').addEventListener('click', () => copyText(buildDiscordTierText(), '복사됨'));
 
     document.getElementById('btn-reset-db').addEventListener('click', () => {
-      openConfirm('초기 티어표 복원', '수정한 모든 점수와 추가한 멤버가 초기화되고 기본 0~10점 티어표로 복원됩니다. 계속할까요?', () => {
+      openConfirm('처음 티어표로 복원', '모두의 티어표에서 수정한 점수와 추가한 멤버가 사라집니다. 되돌릴 수 없습니다', () => {
         players = JSON.parse(JSON.stringify(DEFAULT_PLAYERS));
         selectedIds.clear();
         lockedLanes = {};
@@ -1579,14 +1609,14 @@
         savePlayers();
         renderEditor();
         updateSelectionUI();
-        showToast('초기 티어표로 복원되었습니다.');
+        showToast('복원됨');
       });
     });
 
     // Share Code Export / Import
     document.getElementById('btn-export-json').addEventListener('click', () => {
       const code = encodeShareCode(players);
-      copyText(code, `압축 공유 코드가 복사되었습니다! (${code.length}자)`);
+      copyText(code, '복사됨');
     });
 
     const importModal = document.getElementById('import-modal');
@@ -1607,7 +1637,7 @@
     document.getElementById('import-modal-apply').addEventListener('click', () => {
       const raw = document.getElementById('import-json-input').value.trim();
       if (!raw) {
-        showToast('공유 코드를 붙여넣어 주세요.');
+        showToast('공유 코드를 붙여넣으세요');
         return;
       }
       try {
@@ -1622,9 +1652,9 @@
         renderEditor();
         updateSelectionUI();
         closeImportModal();
-        showToast(`총 ${players.length}명의 티어표를 성공적으로 불러왔습니다!`);
+        showToast(`${players.length}명 불러옴`);
       } catch (e) {
-        showToast('올바른 공유 코드가 아닙니다. 다시 확인해 주세요.');
+        showToast('공유 코드를 읽을 수 없습니다. 전체를 복사했는지 확인하세요');
       }
     });
 
@@ -1654,3 +1684,12 @@
       if (typeof updateSelectionUI === 'function') updateSelectionUI();
       if (typeof renderMatchupBoard === 'function') renderMatchupBoard();
     };
+
+    // Esc: 열려 있는 창의 취소 버튼을 누른 것과 같다
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      const open = [...document.querySelectorAll('[id$="-modal"]')].filter(m => !m.classList.contains('hidden')).pop();
+      if (!open) return;
+      const cancel = open.querySelector('[id$="-cancel"], #toss-later');
+      if (cancel) cancel.click(); else open.classList.replace('flex', 'hidden');
+    });
