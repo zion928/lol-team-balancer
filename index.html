@@ -15,10 +15,15 @@
     }
     .only-child-full > :only-child { grid-column: 1 / -1; }
     /* Coin toss */
-    .coin-stage { perspective: 800px; display: flex; justify-content: center; }
-    .coin { position: relative; width: 112px; height: 112px; transform-style: preserve-3d; }
-    .coin-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 5px solid rgba(255,255,255,.35); font-size: 44px; font-weight: 900; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-    .coin-back { transform: rotateY(180deg); }
+    .coin-stage { position: relative; height: 176px; display: flex; align-items: center; justify-content: center; }
+    .coin { position: relative; z-index: 2; width: 128px; height: 128px; transform-style: preserve-3d; will-change: transform; }
+    .coin.ready { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .coin.held { cursor: grabbing; }
+    .coin-face, .coin-edge { position: absolute; inset: 0; border-radius: 9999px; }
+    .coin-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .coin-face svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+    .coin-edge { background: repeating-conic-gradient(#6b4a10 0 1.5deg, #d9a93a 1.5deg 3deg); }
+    .coin-shadow { position: absolute; z-index: 1; left: 50%; top: 50%; width: 120px; height: 34px; margin: 42px 0 0 -60px; border-radius: 9999px; background: radial-gradient(closest-side, rgba(0,0,0,.75), rgba(0,0,0,0)); pointer-events: none; }
     button:focus-visible, select:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
     body:not(.can-edit) .admin-only { display: none !important; }
     body:not(.can-edit) #tab-editor table { min-width: 460px; }
@@ -352,13 +357,11 @@
     <div class="w-full max-w-md rounded-2xl border border-[#232f55] bg-[#121930] p-5 shadow-2xl">
       <h3 class="text-base font-extrabold text-white">코인토스</h3>
       <div id="toss-teams" class="mt-3 flex gap-2"></div>
-      <div class="coin-stage mt-6">
-        <div id="toss-coin" class="coin">
-          <div class="coin-face bg-amber-400 text-slate-950">A</div>
-          <div class="coin-face coin-back bg-emerald-400 text-slate-950">B</div>
-        </div>
+      <div id="toss-stage" class="coin-stage mt-3">
+        <div id="toss-shadow" class="coin-shadow"></div>
+        <div id="toss-coin" class="coin" aria-hidden="true"></div>
       </div>
-      <p id="toss-status" aria-live="polite" class="mt-5 text-center text-sm font-bold text-amber-300"></p>
+      <p id="toss-status" aria-live="polite" class="mt-3 text-center text-sm font-bold text-amber-300"></p>
       <div id="toss-pick" class="mt-4 hidden gap-2">
         <button data-side="blue" type="button" class="flex-1 rounded-xl border border-sky-400/60 bg-sky-500/20 py-3 text-sm font-black text-sky-300 hover:bg-sky-500/35 transition">블루 진영</button>
         <button data-side="red" type="button" class="flex-1 rounded-xl border border-rose-400/60 bg-rose-500/20 py-3 text-sm font-black text-rose-300 hover:bg-rose-500/35 transition">레드 진영</button>
@@ -370,7 +373,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224k"></script>
+  <script src="app.js?v=20261224m"></script>
 
   <!-- Firebase Realtime Shared Tier Sync -->
   <script src="firebase-config.js?v=20261224e"></script>

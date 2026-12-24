@@ -1223,19 +1223,180 @@
     // ===== 코인토스: 이긴 팀이 진영 선택 =====
     // toss = { teams: [A팀, B팀], winner: 0|1, phase: 'ready'|'spin'|'pick'|'done', winnerSide }
     // 결과를 조합에 붙여 두므로 창을 닫았다 열어도 다시 던질 수 없다.
+    const coinEl = document.getElementById('toss-coin');
+    const COIN_REST = 32; // 탁자에 놓인 동전을 비스듬히 내려다보는 각도
+    let coinHint = false;
+    let coinDrag = null;
+
+    function coinFace(letter, silver) {
+      const id = `coin-${letter}`;
+      const [hi, mid, lo, ink] = silver ? ['#ffffff', '#c3ccd6', '#7d8996', '#4b5663'] : ['#fff3b8', '#eebb3c', '#a87412', '#7a4f08'];
+      const leaves = [-1, 1].map(s => Array.from({ length: 8 }, (_, k) => {
+        const deg = 90 - s * (20 + k * 17), r = Math.PI / 180;
+        const x = 64 + 38 * Math.cos(deg * r), y = 64 + 38 * Math.sin(deg * r);
+        return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="6" ry="2.5" transform="rotate(${(deg - s * 62).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+      }).join('')).join('');
+      const beads = Array.from({ length: 48 }, (_, k) => `<circle cx="${(64 + 52 * Math.cos(k * Math.PI / 24)).toFixed(1)}" cy="${(64 + 52 * Math.sin(k * Math.PI / 24)).toFixed(1)}" r="1.3"/>`).join('');
+      const text = (dx, dy, fill) => `<text x="${64 + dx}" y="${82 + dy}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="50" font-weight="700" fill="${fill}">${letter}</text>`;
+      return `<svg viewBox="0 0 128 128"><defs>
+        <linearGradient id="${id}-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".45" stop-color="#d99e27"/><stop offset="1" stop-color="#8a5a0a"/></linearGradient>
+        <linearGradient id="${id}-in" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#8a5a0a"/></linearGradient>
+        <radialGradient id="${id}-f" cx=".34" cy=".26" r=".95"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs>
+        <circle cx="64" cy="64" r="64" fill="url(#${id}-rim)"/><circle cx="64" cy="64" r="58" fill="url(#${id}-in)"/><circle cx="64" cy="64" r="56" fill="url(#${id}-rim)"/>
+        <g fill="#fff3bd" opacity=".85">${beads}</g>
+        <circle cx="64" cy="64" r="47.5" fill="${ink}" opacity=".55"/><circle cx="64" cy="64" r="46" fill="url(#${id}-f)"/>
+        <g fill="${hi}" transform="translate(-.8 -.8)">${leaves}</g><g fill="${ink}" opacity=".75">${leaves}</g>
+        ${text(-1.3, -1.3, hi)}${text(1.2, 1.2, 'rgba(0,0,0,.35)')}${text(0, 0, ink)}
+        <path d="M20 40A50 50 0 0 1 66 13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".35"/></svg>`;
+    }
+    coinEl.innerHTML = Array.from({ length: 11 }, (_, k) => `<div class="coin-edge" style="transform:translateZ(${k - 5}px)"></div>`).join('')
+      + `<div class="coin-face" style="transform:translateZ(5.6px)">${coinFace('A', false)}</div>`
+      + `<div class="coin-face" style="transform:rotateX(180deg) translateZ(5.6px)">${coinFace('B', true)}</div>`;
+
+    // x: 좌우 위치, up: 탁자에서 뜬 높이, turn: 앞뒤 회전, axis: 회전축 기울기, wob: 착지 뒤 흔들림
+    function setCoin({ x = 0, up = 0, turn = 0, axis = 0, wob = 0, tilt = COIN_REST } = {}) {
+      coinEl.style.transform = `translate(${x}px, ${-up}px) scale(${1 + Math.max(0, up) / 1400}) perspective(700px) rotateX(${tilt + wob}deg) rotateY(${wob * 0.7}deg) rotateZ(${axis}deg) rotateX(${turn}deg) rotateZ(${-axis}deg)`;
+      const light = 0.72 + 0.4 * Math.abs(Math.cos((turn + tilt - 20) * Math.PI / 180));
+      coinEl.querySelectorAll('.coin-face').forEach(f => { f.style.filter = `brightness(${light.toFixed(2)})`; });
+      const lift = Math.min(1, Math.max(0, up) / 320);
+      const shadow = document.getElementById('toss-shadow');
+      shadow.style.transform = `translateX(${x}px) scale(${1 - lift * 0.45})`;
+      shadow.style.opacity = 1 - lift * 0.75;
+    }
+
+    // 결과(winner)는 손을 놓는 순간 난수로 이미 정해지고, 던진 세기는 높이와 회전수만 바꾼다.
+    function flyCoin(from, vx, vy, winner, done) {
+      const stage = document.getElementById('toss-stage').getBoundingClientRect();
+      const room = Math.max(150, stage.top + 24 - 16); // 화면 위로 나가지 않는 높이
+      const G = 0.0016, BOUNCE = 0.38;
+      const peak = Math.min(room, Math.max(from.up + 120, from.up + vy * vy / (2 * G)));
+      const v0 = Math.sqrt(2 * G * Math.max(20, peak - from.up));
+      const vLand = Math.sqrt(2 * G * peak);
+      const tFly = (v0 + vLand) / G;
+      const t1 = 2 * vLand * BOUNCE / G, t2 = t1 * BOUNCE, tEnd = 420;
+      const limit = Math.max(0, stage.width / 2 - 76);
+      const xLand = Math.max(-limit, Math.min(limit, from.x + vx * tFly * 0.3));
+      const xStop = Math.max(-limit, Math.min(limit, xLand + (xLand - from.x) * 0.15));
+      const spins = 3 + Math.round(peak / 110);
+      const total = 360 * spins + winner * 180;
+      const axis = Math.max(-16, Math.min(16, vx * 14)) || 6;
+      const hop = (t, v) => v * t - G * t * t / 2;
+      const start = performance.now();
+      const frame = (now) => {
+        const t = Math.max(0, now - start);
+        if (t < tFly) {
+          const k = t / tFly;
+          setCoin({ x: from.x + (xLand - from.x) * k, up: from.up + v0 * t - G * t * t / 2, turn: (total - 360) * k, axis: axis * (1 - k), tilt: from.tilt + (COIN_REST - from.tilt) * k });
+        } else if (t < tFly + t1) {
+          const s = t - tFly, k = s / t1;
+          setCoin({ x: xLand + (xStop - xLand) * k, up: hop(s, vLand * BOUNCE), turn: total - 360 + 360 * k });
+        } else if (t < tFly + t1 + t2) {
+          const s = t - tFly - t1;
+          setCoin({ x: xStop, up: hop(s, vLand * BOUNCE * BOUNCE), turn: total, wob: 12 * Math.sin(Math.PI * s / t2) });
+        } else if (t < tFly + t1 + t2 + tEnd) {
+          const k = (t - tFly - t1 - t2) / tEnd;
+          setCoin({ x: xStop, turn: total, wob: -9 * Math.sin(k * Math.PI * 4) * (1 - k) * (1 - k) });
+        } else {
+          setCoin({ x: xStop, turn: winner * 180 });
+          done();
+          return;
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }
+    function throwCoin(from = { x: 0, up: 0, tilt: COIN_REST }, vx = 0, vy = 1) {
+      const t = confirmedMatchup && confirmedMatchup.toss;
+      if (!t || t.phase !== 'ready') return;
+      t.winner = randomInt(2);
+      t.phase = 'spin';
+      renderToss();
+      const done = () => { t.phase = 'pick'; renderToss(); };
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setCoin({ turn: t.winner * 180 });
+        setTimeout(done, 300);
+        return;
+      }
+      flyCoin(from, vx, vy, t.winner, done);
+    }
+
+    // 동전을 잡아 끌다가 위로 튕기듯 놓으면 던진다. 약하게 놓으면 제자리로 돌아간다.
+    const dragPos = (d, e) => {
+      const box = d.home;
+      const x = Math.max(-box.left + 4, Math.min(innerWidth - box.right - 4, e.clientX - d.x));
+      const up = Math.max(-24, Math.min(box.top - 4, d.y - e.clientY));
+      return { x, up, tilt: 14 };
+    };
+    coinEl.addEventListener('pointerdown', (e) => {
+      const t = confirmedMatchup && confirmedMatchup.toss;
+      if (!t || t.phase !== 'ready' || coinDrag || e.button > 0) return;
+      e.preventDefault();
+      const s = document.getElementById('toss-stage').getBoundingClientRect();
+      const cx = s.left + s.width / 2, cy = s.top + s.height / 2;
+      coinDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, home: { left: cx - 64, right: cx + 64, top: cy - 64 }, log: [[e.timeStamp, e.clientX, e.clientY]], pos: { x: 0, up: 0, tilt: 14 } };
+      coinEl.setPointerCapture(e.pointerId);
+      coinEl.classList.add('held');
+      setCoin(coinDrag.pos);
+    });
+    coinEl.addEventListener('pointermove', (e) => {
+      const d = coinDrag;
+      if (!d || e.pointerId !== d.id) return;
+      d.log.push([e.timeStamp, e.clientX, e.clientY]);
+      while (d.log.length > 2 && e.timeStamp - d.log[0][0] > 140) d.log.shift();
+      d.pos = dragPos(d, e);
+      const [t0, x0, y0] = d.log[0], dt = Math.max(8, e.timeStamp - t0);
+      const lean = (v) => Math.max(-22, Math.min(22, v / dt * 14));
+      setCoin({ ...d.pos, turn: -lean(e.clientY - y0), axis: lean(e.clientX - x0) });
+    });
+    const dropCoin = (d) => {
+      const start = performance.now();
+      const back = (now) => {
+        const t = confirmedMatchup && confirmedMatchup.toss;
+        if (coinDrag || !t || t.phase !== 'ready') return;
+        const k = Math.min(1, Math.max(0, now - start) / 260), r = 1 - k * k;
+        setCoin({ x: d.pos.x * r, up: d.pos.up * r, tilt: COIN_REST - (COIN_REST - d.pos.tilt) * r });
+        if (k < 1) requestAnimationFrame(back);
+      };
+      requestAnimationFrame(back);
+    };
+    coinEl.addEventListener('pointerup', (e) => {
+      const d = coinDrag;
+      if (!d || e.pointerId !== d.id) return;
+      coinDrag = null;
+      coinEl.classList.remove('held');
+      // 손을 놓기 직전에는 느려지기 쉬우므로 마지막 140ms 중 가장 빨랐던 구간을 쓴다.
+      const log = d.log.filter(p => e.timeStamp - p[0] <= 140);
+      let vx = 0, vy = 0;
+      for (let i = 0; i < log.length; i++) {
+        for (let j = i + 1; j < log.length; j++) {
+          const dt = log[j][0] - log[i][0];
+          if (dt < 24) continue;
+          const v = (log[i][2] - log[j][2]) / dt;
+          if (v > vy) { vy = v; vx = (log[j][1] - log[i][1]) / dt; }
+        }
+      }
+      if (vy > 0.22) { throwCoin(d.pos, vx, vy); return; }
+      coinHint = true;
+      renderToss();
+      dropCoin(d);
+    });
+    coinEl.addEventListener('pointercancel', () => {
+      const d = coinDrag;
+      coinDrag = null;
+      coinEl.classList.remove('held');
+      if (d) dropCoin(d);
+    });
+
     function openToss() {
       const m = confirmedMatchup;
       if (!m || isFourTeam(m) || (m.toss && m.toss.phase === 'done')) return; // 4팀은 코인토스 없음
       if (!m.toss) {
         m.toss = { phase: 'ready' };
-        const coin = document.getElementById('toss-coin');
-        coin.style.transition = 'none';
-        coin.style.transform = 'rotateY(0deg)';
+        coinHint = false;
+        setCoin();
       }
       if (m.toss.phase === 'pick') { // 새로고침 뒤에도 이긴 팀 면을 보여준다
-        const coin = document.getElementById('toss-coin');
-        coin.style.transition = 'none';
-        coin.style.transform = `rotateY(${m.toss.winner * 180}deg)`;
+        setCoin({ turn: m.toss.winner * 180 });
       }
       if (m.toss.phase === 'ready') m.toss.teams = [m.blue, m.red]; // 던지기 전 수동 스왑을 반영
       renderToss();
@@ -1247,11 +1408,12 @@
       const decided = t.phase === 'pick';
       document.getElementById('toss-teams').innerHTML = t.teams.map((rows, i) => `
         <div class="flex-1 rounded-xl border px-3 py-2 transition ${decided && t.winner === i ? 'border-amber-400 bg-amber-400/10' : 'border-[#232f55] bg-[#0b1020]'} ${decided && t.winner !== i ? 'opacity-50' : ''}">
-          <div class="text-xs font-black ${i === 0 ? 'text-amber-300' : 'text-emerald-300'}">${'AB'[i]}팀</div>
+          <div class="text-xs font-black ${i === 0 ? 'text-amber-300' : 'text-slate-200'}">${'AB'[i]}팀</div>
           <div class="mt-1 text-[13px] leading-relaxed text-slate-300">${rows.map(r => r.name).join(', ')}</div>
         </div>`).join('');
       document.getElementById('toss-status').textContent =
-        t.phase === 'spin' ? '던지는 중' : decided ? `${'AB'[t.winner]}팀 승. 진영을 고르세요` : '이긴 팀이 진영을 고릅니다';
+        t.phase === 'spin' ? '던지는 중' : decided ? `${'AB'[t.winner]}팀 승. 진영을 고르세요` : coinHint ? '위로 더 세게 던지세요' : '동전을 위로 끌어 던지세요';
+      coinEl.classList.toggle('ready', t.phase === 'ready');
       document.getElementById('toss-throw').classList.toggle('hidden', decided);
       document.getElementById('toss-throw').disabled = t.phase === 'spin';
       document.getElementById('toss-later').disabled = t.phase === 'spin';
@@ -1259,20 +1421,7 @@
       document.getElementById('toss-pick').classList.toggle('flex', decided);
     }
     document.getElementById('toss-later').addEventListener('click', () => toggleModal('toss-modal', false));
-    document.getElementById('toss-throw').addEventListener('click', () => {
-      const t = confirmedMatchup.toss;
-      if (t.phase !== 'ready') return;
-      t.winner = randomInt(2);
-      t.phase = 'spin';
-      renderToss();
-      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const ms = calm ? 200 : 2600;
-      const coin = document.getElementById('toss-coin');
-      coin.getBoundingClientRect();
-      coin.style.transition = `transform ${ms}ms cubic-bezier(0.15, 0.7, 0.2, 1)`;
-      coin.style.transform = `rotateY(${(calm ? 0 : 360 * 7) + t.winner * 180}deg)`;
-      setTimeout(() => { t.phase = 'pick'; renderToss(); }, ms + 150);
-    });
+    document.getElementById('toss-throw').addEventListener('click', () => throwCoin());
     document.querySelectorAll('[data-side]').forEach(btn => btn.addEventListener('click', () => {
       const m = confirmedMatchup;
       const t = m && m.toss;
