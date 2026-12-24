@@ -135,6 +135,7 @@ function laneText(p) {
     supportLog[p.id] && '오늘 서폿'
   ].filter(Boolean).join(', ').replace(', ', ' ');
 }
+const chips = (p) => `<span class="chips">${LANES.filter(l => hasScore(p.scores[l])).map(l => `<span>${KO[l]} ${fix(p.scores[l])}</span>`).join('') || '<span>점수 없음</span>'}</span>`;
 function renderRoster() {
   if (document.activeElement !== $('names')) $('names').value = rosterText;
   const dups = duplicateIds();
@@ -142,16 +143,16 @@ function renderRoster() {
     const p = getPlayerById(e.id);
     if (!p) {
       const rest = allPlayers().filter(x => !e.options.includes(x.id));
-      return `<div class="row"><span class="name">${e.nick}</span><span class="asks">
+      return `<div class="card row ask"><span class="name">${e.nick}</span><span class="asks">
         ${e.options.slice(0, 3).map(id => `<button type="button" class="pick" data-act="choose" data-v="${i}:${id}">${getPlayerById(id)?.name || ''}</button>`).join('')}
         ${e.options.length ? '' : `<button type="button" class="pick" data-act="as-guest" data-v="${i}">용병</button>`}
         <select data-act="choose-other" data-v="${i}" aria-label="${e.nick} 다른 멤버"><option value="">다른 멤버</option>${rest.map(x => `<option value="${x.id}">${x.name}</option>`).join('')}${e.options.length ? '<option value="guest">용병으로 추가</option>' : ''}</select>
         <button type="button" class="link" data-act="drop" data-v="${i}">빼기</button></span></div>`;
     }
     const alias = fullName(e.nick) !== fullName(p.name) ? `<small>${e.nick}</small>` : '';
-    return `<button type="button" class="row" data-act="person" data-v="${i}">
+    return `<button type="button" class="card row" data-act="person" data-v="${i}">
       <span class="name">${p.name}${alias}${guests.includes(p) ? '<small>용병</small>' : ''}</span>
-      <span class="what">${dups.includes(e.id) ? '<b>중복</b>' : laneText(p)}</span></button>`;
+      <span class="what">${dups.includes(e.id) ? '<b>중복</b>' : laneText(p)}</span>${chips(p)}</button>`;
   }).join(''));
   const st = rosterState();
   put($('roster-foot'), `<span class="soft">${st.msg}</span>
@@ -160,11 +161,9 @@ function renderRoster() {
 }
 function renderMatches() {
   const q = $('add').value.trim();
-  const open = q || document.activeElement === $('add') || $('matches').contains(document.activeElement);
-  if (!open) { $('matches').innerHTML = ''; return; }
   const list = allPlayers().filter(p => !selectedIds.has(p.id) && normName(p.name).includes(normName(q)));
-  put($('matches'), list.map(p => `<button type="button" data-act="add" data-v="${p.id}">${p.name}</button>`).join('')
-    + (q && !list.some(p => fullName(p.name) === fullName(q)) ? `<button type="button" class="link" data-act="add-guest">${cleanName(q)}, 용병으로 추가</button>` : ''));
+  put($('matches'), list.map(p => `<button type="button" class="card" data-act="add" data-v="${p.id}"><span class="name">${p.name}</span><span class="what">선택</span>${chips(p)}</button>`).join('')
+    + (q && !list.some(p => fullName(p.name) === fullName(q)) ? `<button type="button" class="card" data-act="add-guest"><span class="name">${cleanName(q)}</span><span class="what">용병으로 추가</span></button>` : ''));
 }
 function rememberAlias(nick, id) {
   const p = getPlayerById(id);
@@ -175,8 +174,7 @@ function rememberAlias(nick, id) {
 function addPerson(id) {
   if (entries.length >= 40) return;
   entries.push({ nick: getPlayerById(id).name, id, options: [], manual: true });
-  $('add').value = '';
-  $('add').focus();
+  if ($('add').value) { $('add').value = ''; $('add').focus(); }
 }
 
 // ---------- 한 사람 설정 ----------
@@ -229,7 +227,7 @@ function renderSupport() {
   const ids = [...draw.vol, ...(draw.show || draw.drawn)];
   const full = !spinning && ids.length === cap;
   $('support-title').textContent = full ? '서폿 확정' : `서폿 ${need}자리 남음`;
-  $('slots').className = cap === 4 ? 'slots4' : '';
+  $('slots').className = 'pad' + (cap === 4 ? ' slots4' : '');
   $('slots').innerHTML = Array.from({ length: cap }, (_, i) => {
     const p = getPlayerById(ids[i]);
     const live = spinning && i >= draw.vol.length;
@@ -239,7 +237,7 @@ function renderSupport() {
     const on = draw.vol.includes(p.id);
     const out = !on && !draw.ignore && isDrawExempt(p);
     const note = on ? '<b>자원</b>' : !spinning && draw.drawn.includes(p.id) ? '<b>당첨</b>' : out ? '오늘 완료, 뽑기 제외' : getPrefs(p).SUP === 'main' ? '주라인 서폿' : '';
-    return `<button type="button" class="row ${out ? 'off' : ''}" data-act="volunteer" data-v="${p.id}" aria-pressed="${on}"><span class="name">${p.name}</span><span class="what">${note}</span></button>`;
+    return `<button type="button" class="card row ${out ? 'off' : ''}" data-act="volunteer" data-v="${p.id}" aria-pressed="${on}"><span class="name">${p.name}</span><span class="what">${note}</span></button>`;
   }).join(''));
   const list = pool();
   const short = list.length < need;
@@ -317,21 +315,11 @@ function renderTeam() {
   m.diff = Math.round((Math.max(...totals) - Math.min(...totals)) * 10) / 10;
   const t = m.toss;
   const title = tossing || (t && t.phase === 'pick' ? `${teamName(m[t.winner])} 승` : `${fix(m.diff)}점 차`);
-  $('team-head').className = 'pad' + (four ? ' one' : '');
-  $('team-head').innerHTML = four ? `<h1>${title}</h1>`
-    : `<div class="total">블루 ${fix(totals[0])}</div><h1 aria-live="polite">${title}</h1><div class="total r">${fix(totals[1])} 레드</div>`;
+  $('team-head').innerHTML = `<h1 aria-live="polite">${title}</h1>`;
   const on = (k, l) => swapPick && swapPick.team === k && swapPick.lane === l;
-  const who = (k, r) => `<button type="button" class="who" data-act="swap" data-v="${k}:${r.lane}" aria-pressed="${!!on(k, r.lane)}">${four ? `<span>${KO[r.lane]}</span>` : ''}<strong>${r.name}</strong>${noteOf(r) ? `<span>${noteOf(r)}</span>` : ''}</button>`;
-  const pt = (k, r) => `<button type="button" class="pt" data-act="score" data-v="${k}:${r.lane}" aria-label="${r.name} ${KO[r.lane]} 점수 ${fix(r.score)}${r.isEstimated ? ' 추정' : ''}, 수정">${fix(r.score)}${r.isEstimated ? '<small>추정</small>' : ''}</button>`;
-  $('board').className = four ? 'four pad' : '';
-  put($('board'), four
-    ? keys.map((k, i) => `<section><h2>${k}<span>${fix(totals[i])}</span></h2>${m[k].map(r => `<div class="man ${on(k, r.lane) ? 'on' : ''}">${who(k, r)}${pt(k, r)}</div>`).join('')}</section>`).join('')
-    : LANES.map((l, i) => {
-      const [b, r] = [m.blue[i], m.red[i]];
-      const narrow = innerWidth < 600;
-      const at = 50 + Math.max(narrow ? -9 : -16, Math.min(narrow ? 9 : 16, (b.score - r.score) * (narrow ? 1.8 : 3.4)));
-      return `<div class="duel" style="--at:${at}%"><div class="side b ${on('blue', l) ? 'on' : ''}">${who('blue', b)}${pt('blue', b)}</div><div class="side r ${on('red', l) ? 'on' : ''}">${pt('red', r)}${who('red', r)}</div><span class="lane">${KO[l]}</span></div>`;
-    }).join(''));
+  $('board').className = 'pad teams' + (four ? ' four' : '');
+  put($('board'), keys.map((k, i) => `<section class="team ${k}"><h2>${four ? `${k}팀` : TEAM_KO[k]}<span>${fix(totals[i])}</span></h2>${m[k].map(r =>
+    `<div class="man ${on(k, r.lane) ? 'on' : ''}"><button type="button" class="who" data-act="swap" data-v="${k}:${r.lane}" aria-pressed="${!!on(k, r.lane)}"><span class="lane">${KO[r.lane]}</span><strong>${r.name}</strong>${noteOf(r) ? `<small>${noteOf(r)}</small>` : ''}</button><button type="button" class="pt" data-act="score" data-v="${k}:${r.lane}" aria-label="${r.name} ${KO[r.lane]} 점수 ${fix(r.score)}${r.isEstimated ? ' 추정' : ''}, 수정">${r.isEstimated ? '<small>추정</small>' : ''}${fix(r.score)}</button></div>`).join('')}</section>`).join(''));
 
   const picked = swapPick && m[swapPick.team].find(r => r.lane === swapPick.lane);
   let left, right;

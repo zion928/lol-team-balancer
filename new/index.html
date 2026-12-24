@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title>내전 팀 짜기</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header>
@@ -28,18 +28,19 @@
       </div>
       <textarea id="names" rows="2" placeholder="@이름 @이름 @이름" spellcheck="false" autocomplete="off"></textarea>
       <div id="entries" class="cols"></div>
-      <div class="add">
-        <label for="add" class="sr">이름 추가</label>
-        <input id="add" type="search" placeholder="이름 추가" autocomplete="off">
-        <div id="matches"></div>
+      <div class="head add">
+        <h2>멤버</h2>
+        <label for="add" class="sr">멤버 검색, 용병 추가</label>
+        <input id="add" type="search" placeholder="멤버 검색, 용병 추가" autocomplete="off">
       </div>
+      <div id="matches" class="cols"></div>
       <footer id="roster-foot"></footer>
     </section>
 
     <section id="v-support" hidden>
       <h1 id="support-title" class="pad"></h1>
-      <div id="slots" aria-live="polite"></div>
-      <div id="volunteers" class="cols pad"></div>
+      <div id="slots" class="pad" aria-live="polite"></div>
+      <div id="volunteers" class="cols small pad"></div>
       <footer id="support-foot" class="pad"></footer>
     </section>
 
@@ -67,7 +68,7 @@
   <div id="toast" role="status" hidden></div>
 
   <script src="core.js?v=1"></script>
-  <script src="ui.js?v=2"></script>
+  <script src="ui.js?v=3"></script>
   <script src="../firebase-config.js?v=20261224e"></script>
   <script type="module" src="sync.js?v=1"></script>
 </body>
